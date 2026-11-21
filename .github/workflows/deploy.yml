@@ -1,0 +1,52 @@
+# Testet und baut jede Änderung; veröffentlicht main auf Firebase Hosting (beleg.einfuegen.ch).
+# Die Live-Version zeigt den Build in der Fusszeile.
+#
+# Einrichtung (einmalig, siehe README.md «Veröffentlichen»):
+#   1. Firebase-Projekt pwa-beleg-einfuegen anlegen (Projekt-ID wie in .firebaserc)
+#   2. Service-Account-Schlüssel als Secret FIREBASE_SERVICE_ACCOUNT hinterlegen
+#      (firebase init hosting:github erledigt beides)
+#   3. Repository-Variable FIREBASE_DEPLOY=true setzen – erst dann läuft der Deploy-Schritt
+name: Test und Deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 24
+          cache: npm
+      - run: npm ci
+      - run: npm test
+      - run: npm run build
+      - uses: actions/upload-artifact@v7
+        with:
+          name: dist
+          path: dist
+
+  deploy:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main' && vars.FIREBASE_DEPLOY == 'true'
+    needs: build
+    runs-on: ubuntu-latest
+    environment: production
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/download-artifact@v8
+        with:
+          name: dist
+          path: dist
+      - uses: FirebaseExtended/action-hosting-deploy@v0
+        with:
+          repoToken: ${{ secrets.GITHUB_TOKEN }}
+          firebaseServiceAccount: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          channelId: live
+          target: app

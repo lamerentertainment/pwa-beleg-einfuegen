@@ -1,0 +1,12 @@
+node_modules/
+dist/
+.firebase/
+*.log
+.DS_Store
+.env*
+.idea/
+.vscode/
+# Testdokumente nie einchecken – ausser den veröffentlichten Beispielen
+*.pdf
+!public/beispiele/*.pdf
+public/vendor/

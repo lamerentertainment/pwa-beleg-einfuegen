@@ -1,0 +1,158 @@
+// Übernommen aus iusable_anonymization (src/utils/belegstelle.js, Stand 36e93a6). Änderungen dort
+// und hier bewusst nachführen; die Tests (tests/belegstelle.test.js) sind mitkopiert.
+
+// Finds the file and page of a Belegstelle ("pag. 10.1.7", "Reg. 2 Bel. 205") in a case's folder
+// of original files. The files are recognised by their names (actPagination.js); this module
+// only works on the list of names, so it runs without a folder or a browser (tests).
+
+import { parseActPagination, parseExcerpt } from './actPagination.js';
+
+/**
+ * Sorts the PDF files of a folder into an index of the Belege they hold.
+ * @param {Array<{path: string, handle?: any}>} files every file in the folder, path relative to it
+ * @returns {{entries: Array<{path: string, handle: any, pagination: object}>,
+ *   unrecognized: string[], excerpts: string[]}}
+ *   `unrecognized`: PDFs whose name follows no convention; `excerpts`: pages dragged out of
+ *   PDF-XChange ("Seiten 4 bis 5 von R2.pdf"), left out because they repeat pages of the original
+ */
+export function buildIndex(files) {
+    const entries = [];
+    const unrecognized = [];
+    const excerpts = [];
+    for (const file of files) {
+        if (!/\.pdf$/i.test(file.path)) continue;
+        const fileName = file.path.split('/').pop();
+        if (parseExcerpt(fileName)) {
+            excerpts.push(file.path);
+            continue;
+        }
+        const pagination = parseActPagination(fileName);
+        if (pagination) entries.push({ path: file.path, handle: file.handle, pagination });
+        else unrecognized.push(file.path);
+    }
+    const byPath = (a, b) => a.localeCompare(b, 'de', { numeric: true });
+    entries.sort((a, b) => byPath(a.path, b.path));
+    unrecognized.sort(byPath);
+    excerpts.sort(byPath);
+    return { entries, unrecognized, excerpts };
+}
+
+// "Reg. 2 Bel. 205", "Register 2 Beleg 205", "R2B205", "R2 B 205", "R2/205"
+// (without "B", a separator is needed: "R2205" stays unread)
+const REG_RE = /^(?:Reg(?:ister)?\.?|R)\s*(\d+)(?:\s*(?:Bel(?:eg)?\.?|B)\s*|\s*[,/_-]\s*|\s+)(\d+)$/i;
+// "10.1.7", "pag. 10.1.7", "Bel. 10.1.7", "act. 10.1.7"; a single number only with a prefix ("pag. 5")
+const PAG_RE = /^(?:(pag|bel|act)\.?\s*)?(\d+(?:\.\d+)*)$/i;
+
+/**
+ * Reads a Belegstelle as typed or copied from a text.
+ * @param {string} text
+ * @returns {{series: string, n: number, label: string}|null} null if it is no Belegstelle
+ */
+export function parseBelegstelle(text) {
+    const clean = String(text ?? '').replace(/[\s\u00a0]+/g, ' ').trim().replace(/[.,;:)]+$/, '');
+    if (!clean) return null;
+
+    const reg = REG_RE.exec(clean);
+    if (reg) {
+        const register = Number(reg[1]);
+        const n = Number(reg[2]);
+        return { series: `reg:${register}`, n, label: `Reg. ${register} Bel. ${n}` };
+    }
+
+    const pag = PAG_RE.exec(clean);
+    if (pag) {
+        const levels = pag[2].split('.');
+        if (levels.length === 1 && !pag[1]) return null;
+        const n = Number(levels.pop());
+        const prefix = levels.map(l => `${Number(l)}.`).join('');
+        return { series: `pag:${levels.map(Number).join('.')}`, n, label: `pag. ${prefix}${n}` };
+    }
+    return null;
+}
+
+/**
+ * Finds the file holding a Beleg and its page in that file.
+ * Without an end in the name ("ff", a whole register, "pag_10_1_7.pdf") a file reaches up to the
+ * next file of the same series, so the file with the closest first Beleg is taken; its page count
+ * has to be checked when opening (`checkPages`).
+ * @param {{entries: Array}} index from buildIndex
+ * @param {{series: string, n: number}} beleg from parseBelegstelle
+ * @returns {{entry: object, page: number, checkPages: boolean}|null}
+ */
+export function findBeleg(index, beleg) {
+    let best = null;
+    for (const entry of index.entries) {
+        const { series, first, last } = entry.pagination;
+        if (series !== beleg.series || first > beleg.n) continue;
+        if (last !== null && beleg.n > last) continue;
+        if (!best || first > best.pagination.first) best = entry;
+    }
+    if (!best) return null;
+    return { entry: best, page: beleg.n - best.pagination.first + 1, checkPages: best.pagination.last === null };
+}
+
+// Belegstellen in running text. Only with a prefix ("pag. 10.1.7", "Bel. 10.1.7", "act. 10.1.7",
+// "Reg. 2 Bel. 205", "R2B205"): a bare "10.1.7" could be a date or an article. A range stays in
+// the link ("pag. 10.1.7–12" opens 10.1.7); further numbers of a list are linked on their own
+// ("pag. 10.1.7, 10.1.9 und 10.2.3"), except dates ("12.3.2024").
+const NUM = String.raw`\d+(?:\.\d+)*`;
+const RANGE = String.raw`(?:\s*[-–]\s*\d+(?:\.\d+)*)?`;
+const SEP = String.raw`\s*(?:,|;|/|und|sowie|bzw\.|resp\.)\s*`;
+const IN_TEXT_RE = new RegExp(
+    String.raw`\b(?:(Reg(?:ister)?\.?\s*\d+\s*,?\s*Bel(?:eg)?\.?\s*\d+|R\d+\s*B\s*\d+)${RANGE}`
+    + String.raw`|(?:pag|Bel|act)\.?\s*(${NUM})${RANGE}((?:${SEP}\d+(?:\.\d+)+${RANGE})*))(?![\d.]*\d)`,
+    'gi',
+);
+const LIST_ITEM_RE = new RegExp(String.raw`(\d+(?:\.\d+)+)${RANGE}`, 'g');
+const DATE_RE = /^\d{1,2}\.\d{1,2}\.(?:19|20)\d\d$/;
+
+/**
+ * @param {string} text
+ * @returns {Array<{start: number, end: number, beleg: {series: string, n: number, label: string}}>}
+ *   in order of the text; `start`/`end` cover what is shown as link
+ */
+export function findBelegstellen(text) {
+    const found = [];
+    for (const match of String(text ?? '').matchAll(IN_TEXT_RE)) {
+        const [whole, reg, first, list = ''] = match;
+        const listStart = match.index + whole.length - list.length;
+        const head = whole.slice(0, whole.length - list.length);
+        const beleg = parseBelegstelle(reg ?? `pag. ${first}`);
+        if (!beleg) continue;
+        found.push({ start: match.index, end: match.index + head.length, beleg });
+        for (const item of list.matchAll(LIST_ITEM_RE)) {
+            if (DATE_RE.test(item[1])) continue;
+            const listBeleg = parseBelegstelle(`pag. ${item[1]}`);
+            const start = listStart + item.index;
+            if (listBeleg) found.push({ start, end: start + item[0].length, beleg: listBeleg });
+        }
+    }
+    return found;
+}
+
+const TOKEN_RE = /([-])/g;
+const MAX_TOKENS = 0xF00;
+
+/**
+ * Replaces the Belegstellen of a text by private-use tokens, so later replacements (entity
+ * badges, Negativliste marks) cannot reach into them, and turns the tokens into links at the end.
+ * @param {string} text already HTML-escaped if it ends up in v-html
+ * @returns {{text: string, restore: (html: string) => string}}
+ *   `restore` gives each Belegstelle as <span class="beleg-link" data-beleg="pag. 10.1.7">
+ */
+export function protectBelegstellen(text) {
+    const source = String(text ?? '');
+    const hits = findBelegstellen(source).slice(0, MAX_TOKENS);
+    let out = '';
+    let pos = 0;
+    hits.forEach((hit, i) => {
+        out += `${source.slice(pos, hit.start)}${String.fromCharCode(0xE100 + i)}`;
+        pos = hit.end;
+    });
+    out += source.slice(pos);
+    const restore = html => html.replace(TOKEN_RE, (_, c) => {
+        const hit = hits[c.charCodeAt(0) - 0xE100];
+        return `<span class="beleg-link" data-beleg="${hit.beleg.label}">${source.slice(hit.start, hit.end)}</span>`;
+    });
+    return { text: out, restore };
+}

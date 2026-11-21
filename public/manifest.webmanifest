@@ -1,0 +1,16 @@
+{
+  "name": "Beleg einfügen",
+  "short_name": "Belege",
+  "description": "Belegstellen nachschlagen – die Aktenseite sofort öffnen, vollständig lokal im Browser.",
+  "lang": "de",
+  "id": "/",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "launch_handler": { "client_mode": ["focus-existing", "auto"] },
+  "background_color": "#f8fafc",
+  "theme_color": "#334155",
+  "icons": [
+    { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }
+  ]
+}

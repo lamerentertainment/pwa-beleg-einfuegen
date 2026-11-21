@@ -1,0 +1,35 @@
+{
+  "name": "pwa-beleg-einfuegen",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Belegstellen nachschlagen – die Aktenseite sofort öffnen, vollständig lokal im Browser.",
+  "type": "module",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/lamerentertainment/pwa-beleg-einfuegen"
+  },
+  "scripts": {
+    "predev": "node scripts/copy-vendor.js",
+    "dev": "vite",
+    "prebuild": "node scripts/copy-vendor.js",
+    "build": "vite build",
+    "preview": "vite preview",
+    "pretest": "node scripts/copy-vendor.js",
+    "test": "vitest run",
+    "test:watch": "vitest"
+  },
+  "dependencies": {
+    "@heroicons/vue": "^2.2.0",
+    "pdfjs-dist": "6.2.108",
+    "vue": "^3.5.41"
+  },
+  "devDependencies": {
+    "@tailwindcss/postcss": "^4.3.3",
+    "@vitejs/plugin-vue": "^6.0.8",
+    "daisyui": "^5.7.16",
+    "postcss": "^8.5.26",
+    "tailwindcss": "^4.3.3",
+    "vite": "^8.2.1",
+    "vitest": "^4.1.10"
+  }
+}

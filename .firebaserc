@@ -1,0 +1,12 @@
+{
+  "projects": {
+    "default": "pwa-beleg-einfuegen"
+  },
+  "targets": {
+    "pwa-beleg-einfuegen": {
+      "hosting": {
+        "app": ["pwa-beleg-einfuegen"]
+      }
+    }
+  }
+}
