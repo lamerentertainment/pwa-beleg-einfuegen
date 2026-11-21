@@ -8,5 +8,5 @@ dist/
 .vscode/
 # Testdokumente nie einchecken – ausser den veröffentlichten Beispielen
 *.pdf
-!public/beispiele/*.pdf
+!public/beispiele/**/*.pdf
 public/vendor/

@@ -3,7 +3,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { ArchiveBoxIcon, FolderIcon } from '@heroicons/vue/24/outline';
 import {
-    activeAkte, addAkte, akten, allowAkte, isZip, readAkte, removeAkte, renameAkte, replaceHandle, setActive,
+    activeAkte, addAkte, addBeispielAkte, akten, allowAkte, isZip, readAkte, removeAkte, renameAkte, replaceHandle, setActive,
 } from '../akten/aktenStore.js';
 import { showBeleg } from '../akten/belegViewer.js';
 
@@ -131,6 +131,12 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
             <button class="btn btn-sm" :disabled="!akten.supported" @click="add('zip')">
               <ArchiveBoxIcon class="size-4" /> ZIP-Datei verknüpfen
             </button>
+            <button
+              class="btn btn-sm btn-ghost"
+              :disabled="!akten.supported"
+              title="Erfundene Akte zum Ausprobieren, passend zum Beispiel-Zirkulationsblatt unter «Dokument»"
+              @click="addBeispielAkte().catch(err => { addError = err.message; })"
+            >Beispielakte</button>
           </div>
         </div>
         <p class="text-sm opacity-80">
@@ -173,7 +179,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
               >{{ akte.name }}</button>
               <div class="flex items-center gap-1 text-xs opacity-60">
                 <component :is="isZip(akte.handle) ? ArchiveBoxIcon : FolderIcon" class="size-3.5" />
-                {{ akte.handle.name }}
+                {{ akte.handle.name }}<span v-if="akte.temporary">&nbsp;· mitgeliefert, bis zum Neuladen</span>
               </div>
             </div>
 
@@ -197,7 +203,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
                 :disabled="akte.reading || akte.permission !== 'granted'"
                 @click="readAkte(akte, true)"
               >Neu einlesen</button>
-              <button class="btn btn-ghost btn-xs" @click="replace(akte, isZip(akte.handle) ? 'zip' : 'ordner')">
+              <button v-if="!akte.temporary" class="btn btn-ghost btn-xs" @click="replace(akte, isZip(akte.handle) ? 'zip' : 'ordner')">
                 {{ isZip(akte.handle) ? 'Andere ZIP' : 'Anderer Ordner' }}
               </button>
               <button class="btn btn-ghost btn-xs text-error" title="Verknüpfung lösen (die Dateien bleiben)" @click="remove(akte)">

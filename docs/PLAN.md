@@ -1,6 +1,6 @@
 # Plan: Beleg einfügen
 
-Stand 21.11.2026. Lebendes Dokument: Jede Etappe wird beim Abschluss hier nachgeführt.
+Stand 21.11.2026 (0.2.0). Lebendes Dokument: Jede Etappe wird beim Abschluss hier nachgeführt.
 
 ## Ziel
 
@@ -49,36 +49,51 @@ beleg.einfuegen.ch (README «Veröffentlichen»).
 Offen: Test mit echtem Ordnerdialog/Netzlaufwerk unter Windows/Edge und mit installierter App
 (Link aus Word → offenes App-Fenster).
 
-### Etappe 2 – Word-Datei lesen und lesbar darstellen
+### Etappe 2 – Word-Datei lesen und lesbar darstellen ✅ (0.2.0)
 
-- Eigener Leser für das Word-Format (nicht mammoth): `word/document.xml`, Fussnoten
-  (`footnotes.xml`), Endnoten, Überschriften über die Formatvorlagen (`styles.xml`), Aufzählungen
-  (`numbering.xml`, vereinfacht), Tabellen, Änderungsverfolgung (angenommene Fassung).
-- Warum kein mammoth: Für die Ausschnitte (Etappe 4) und die Links (Etappe 5) muss jeder Treffer genau
-  einer Stelle im Original zugeordnet bleiben, also Absatz, Textstück (`w:r`) und Position darin. Word
-  zerlegt Text oft mitten in einer Belegstelle in mehrere Textstücke. Der Leser setzt deshalb pro
-  Absatz den Text zusammen und merkt sich, aus welchem Textstück jedes Zeichen kommt.
-- ZIP lesen mit dem vorhandenen `zipReader.js`.
-- Leseansicht mit ruhiger Typografie, Inhaltsverzeichnis aus den Überschriften am Rand, Fussnoten als
-  Einblendung oder am Rand. Datei ablegen oder über den Dateidialog öffnen; sie bleibt im Speicher.
-- Tests mit Beispieldateien: 2–3 anonymisierte echte Urteile/Plädoyers (vom Nutzer), dazu kleine
-  synthetische .docx für Randfälle (zerstückelte Textstücke, Fussnoten, Änderungen, Tabellen).
+Hauptzweck: **Zirkulationsblätter** (Urteilsentwürfe, die unter den Gerichtsmitgliedern zirkulieren).
+Dort gibt es keine Änderungsverfolgung und keine Kommentare; stattdessen schreibt jede Person in
+ihrer eigenen **Schriftfarbe** hinein. Belegstellen stehen **in Klammern im Text**.
 
-### Etappe 3 – Belegstellen im Text
+- Eigener Leser ([`src/docx/`](../src/docx)): eigener XML-Parser (gleich im Browser und in den Tests),
+  Formatvorlagen mit Vererbung, Nummerierung wie Word («II.», «1.», «2.3.1»), Fuss- und Endnoten,
+  Tabellen mit verbundenen Zellen, Felder (nur Ergebnis), Links, Inhaltssteuerelemente; Änderungen
+  würden angenommen, versteckter Text fehlt. Jedes Textstück behält seine Position im Absatz und seine
+  Nummer im Original (Grundlage für Etappe 5).
+- Warum kein mammoth: Für die Ausschnitte und die Links muss jeder Treffer genau einer Stelle im
+  Original zugeordnet bleiben; Word zerlegt Text oft mitten in einer Belegstelle in mehrere Textstücke.
+- Leseansicht auf hellem «Papier» (auch im dunklen Modus), mit Schriftfarben, Hervorhebungen, Fett,
+  Kursiv usw.; Inhaltsverzeichnis aus den Überschriften; Fussnoten als Einblendung und am Ende.
+- Öffnen: Datei wählen, hineinziehen oder **Ctrl+V** (eingefügter Text wird zu Absätzen; Knopf
+  «Text einfügen» liest die Zwischenablage).
+- **Mitgelieferte Beispiele** ([`scripts/beispiele/build.mjs`](../scripts/beispiele/build.mjs)): ein
+  erfundenes Zirkulationsblatt mit Word-typischen Eigenheiten und die passende Beispielakte (PDF). Sie
+  liegen im App-Speicher, funktionieren also auch offline («Mit Beispiel ausprobieren», «Beispielakte»).
+- Echte Zirkulationsblätter liegen nicht vor; getestet wird mit erfundenen Beispielen.
 
-- `findBelegstellen` für Fliesstext ausbauen: in Klammern, «f.»/«ff.», Bereiche «pag. 10.1.7–9»,
-  Aufzählungen «pag. 10.1.7, 10.1.9 und 10.2.1» (übernehmen das Präfix), «act. 5»,
-  «Reg. 2 Bel. 205 ff.», Belegstellen in Fussnoten.
-- Markierung nach Zustand: gefunden / nicht in der Akte / ausserhalb des Seitenbereichs.
-- Klick öffnet die Seite rechts; bei «f.»/«ff.» weiterblättern.
-- Seitenleiste: alle Belegstellen nach Register gruppiert, Anzahl, Sprung zur Textstelle.
-- Akte zum Dokument: zuletzt gewählte oder anhand eines Kurznamens im Dateinamen vorgeschlagen.
+Später: beim Einfügen aus Word auch die Farben übernehmen (Zwischenablage `text/html`, bereinigt).
 
-### Etappe 4 – Ausschnitte
+### Etappe 3 – Belegstellen im Text ✅ (0.2.0, Grundfunktion)
 
-- Nur Absätze mit Belegstellen, je mit Überschriftenpfad (z. B. «II. Sachverhalt › 3. Einvernahmen»);
-  Absätze davor/danach aufklappbar.
-- Filter nach Register/Beleg; Rückwärtssuche «Wo wird pag. 10.1.7 zitiert?».
+- Erkannt (auch über zerstückelte Textstücke hinweg): «(pag. 10.1.7 f.)», «act./Bel. 3.1.4 ff.»,
+  «Reg. 4 Bel. 5 Ziff. 8» (Ziff. gehört zur Markierung, spielt beim Öffnen keine Rolle),
+  «pag. 10.1.3, 10.1.9 und 10.2.1», «pag. 10.1.1–6», «R4B9», Zusätze «S. 3», «Z. 12», «Frage 15».
+  Daten, Erwägungen («E. 2.1») und BGE bleiben unmarkiert.
+- Markierung nach Zustand in der gewählten Akte: blau = gefunden, rot gewellt = keine Datei enthält
+  den Beleg, grau gestrichelt = Akte nicht eingelesen.
+- Klick öffnet die Seite rechts; Liste «Belege» am Rand (sortiert, Anzahl, Sprung zur Textstelle).
+- Suchfeld unter «Akten» versteht dieselben Formen, auch «R3B4», «3.1.205», «(pag. 3.1.4 ff.)».
+
+Offen: bei «f.»/«ff.» und Bereichen im Viewer weiterblättern (Etappe 6); Akte anhand des Dateinamens
+vorschlagen; Zustand «Datei hat zu wenige Seiten» schon in der Markierung (braucht Seitenzahl je PDF).
+
+### Etappe 4 – Ausschnitte ✅ (0.2.0, Grundfunktion)
+
+- Umschalter «Ganz | Ausschnitte»: nur Absätze und Tabellen mit Belegstellen (auch über ihre
+  Fussnote), je mit Überschriftenpfad («II. Erwägungen › 1. Beweiswürdigung»).
+
+Offen: Absätze davor/danach aufklappen; Filter nach Register/Beleg; Rückwärtssuche «Wo wird
+pag. 10.1.7 zitiert?» (die Belegliste springt bisher zur ersten Stelle).
 
 ### Etappe 5 – Neue Word-Fassung mit Links
 

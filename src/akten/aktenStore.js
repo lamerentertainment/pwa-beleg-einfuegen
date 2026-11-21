@@ -42,6 +42,7 @@ async function run(mode, action) {
 }
 
 function save(akte) {
+    if (akte.temporary) return Promise.resolve();
     const { id, name, handle, addedAt } = akte;
     return run('readwrite', s => s.put({ id, name, handle, addedAt }));
 }
@@ -182,10 +183,64 @@ export async function renameAkte(akte, name) {
 
 /** Löst die Verknüpfung. Die Dateien selbst bleiben unberührt. */
 export async function removeAkte(akte) {
-    await run('readwrite', s => s.delete(akte.id));
+    if (!akte.temporary) await run('readwrite', s => s.delete(akte.id));
     indexes.delete(akte.id);
     akten.list = akten.list.filter(a => a.id !== akte.id);
     if (akten.activeId === akte.id) setActive(null);
+}
+
+// --- Beispielakte ----------------------------------------------------------------------------
+
+export const BEISPIEL_ID = 'beispiel';
+
+// Ordner-Ersatz für die mitgelieferte Beispielakte (public/beispiele/akte): dieselben Methoden wie
+// ein FileSystemDirectoryHandle, die Dateien kommen von der App selbst (offline aus dem Speicher).
+function beispielHandle(paths) {
+    const file = path => ({
+        kind: 'file',
+        name: path.split('/').pop(),
+        async getFile() {
+            const response = await fetch(`/beispiele/akte/${path.split('/').map(encodeURIComponent).join('/')}`);
+            if (!response.ok) throw new Error(`Beispieldatei fehlt: ${path}`);
+            return new File([await response.blob()], this.name, { type: 'application/pdf', lastModified: 1 });
+        },
+    });
+    function dir(name, prefix) {
+        return {
+            kind: 'directory',
+            name,
+            async queryPermission() { return 'granted'; },
+            async requestPermission() { return 'granted'; },
+            async* entries() {
+                const subdirs = new Set();
+                for (const path of paths) {
+                    if (!path.startsWith(prefix)) continue;
+                    const rest = path.slice(prefix.length);
+                    const slash = rest.indexOf('/');
+                    if (slash < 0) yield [rest, file(path)];
+                    else subdirs.add(rest.slice(0, slash));
+                }
+                for (const sub of subdirs) yield [sub, dir(sub, `${prefix}${sub}/`)];
+            },
+        };
+    }
+    return dir('Beispielakte', '');
+}
+
+/** Verknüpft die mitgelieferte Beispielakte (nur bis zum Neuladen, nichts wird gespeichert). */
+export async function addBeispielAkte() {
+    let akte = getAkte(BEISPIEL_ID);
+    if (!akte) {
+        const response = await fetch('/beispiele/akte/index.json');
+        if (!response.ok) throw new Error('Die Beispielakte ist nicht verfügbar.');
+        akte = wrap({ id: BEISPIEL_ID, name: 'Beispielakte', handle: beispielHandle(await response.json()), addedAt: Date.now() });
+        akte.temporary = true;
+        akten.list = [...akten.list, akte].sort(byName);
+    }
+    akten.activeId = akte.id; // nicht merken: nach dem Neuladen gibt es sie nicht mehr
+    akte.permission = 'granted';
+    if (!akte.index) await readAkte(akte);
+    return akte;
 }
 
 // --- Erlaubnis und Einlesen ------------------------------------------------------------------

@@ -9,8 +9,14 @@ Ausgeliefert über **beleg.einfuegen.ch** (Firebase Hosting). Geschwister-Apps:
 [pdf.einfuegen.ch](https://pdf.einfuegen.ch) (pwa-pdf-einfuegen), batch-anon.einfuegen.ch.
 Das Repository ist privat. Den Fahrplan beschreibt [`docs/PLAN.md`](docs/PLAN.md).
 
-## Was die App heute kann (Etappen 0 und 1)
+## Was die App heute kann (Etappen 0–4, Grundfunktionen)
 
+- **Dokument lesen**: Zirkulationsblatt oder anderes Word-Dokument (.docx) öffnen, hineinziehen oder
+  Text mit Ctrl+V einfügen. Die Leseansicht zeigt die Schriftfarben der verschiedenen Personen,
+  Nummerierung, Tabellen und Fussnoten ([`src/docx/`](src/docx)). Belegstellen in Klammern werden
+  markiert (blau = in der Akte, rot = fehlt) und öffnen per Klick die Aktenseite; «Ausschnitte» zeigt
+  nur die Absätze mit Belegstellen. **Mit Beispiel ausprobieren** lädt ein erfundenes
+  Zirkulationsblatt und die passende Beispielakte (mitgeliefert, auch offline).
 - **Akten verknüpfen**: ein Ordner (mit Unterordnern) oder eine ZIP-Datei je Akte, unter einem
   Kurznamen (vorgeschlagen: Name des Ordners). Der Browser erhält nur Lesezugriff
   (File System Access API, nur Chrome/Edge). Nach einem Neustart des Browsers braucht es einen Klick
@@ -52,6 +58,12 @@ Aktenschema, wird es in beiden Apps bewusst nachgeführt.
 | `src/akten/actPagination.js`, `belegstelle.js`, `zipReader.js` + Tests | iusable_anonymization `src/utils/` (36e93a6), unverändert |
 | `src/akten/aktenStore.js`, `belegViewer.js`, `src/components/BelegViewer.vue` | iusable_anonymization `aktenOrdner.js`, `belegViewer.js`, `BelegViewer.vue`, umgebaut auf mehrere Akten mit Kurznamen |
 | `public/sw.js`, `public/sw-policy.js`, `src/net/connection.js`, `ModeSwitch.vue`, `VerbindungView.vue`, `vite.config.js` | pwa-pdf-einfuegen, ohne Modelle und ohne «cross-origin isolation» |
+
+## Beispiele
+
+`public/beispiele/` (Zirkulationsblatt.docx und `akte/`) wird von
+[`scripts/beispiele/build.mjs`](scripts/beispiele/build.mjs) erzeugt und eingecheckt; die Tests lesen
+das Zirkulationsblatt. Nach einer Änderung am Skript: `node scripts/beispiele/build.mjs`.
 
 ## Entwickeln
 

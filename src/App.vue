@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue';
 import ModeSwitch from './components/ModeSwitch.vue';
 import BelegViewer from './components/BelegViewer.vue';
 import AktenView from './views/AktenView.vue';
+import DokumentView from './views/DokumentView.vue';
 import UpdateView from './views/UpdateView.vue';
 import VerbindungView from './views/VerbindungView.vue';
 import { BUILD, connection } from './net/connection.js';
@@ -10,17 +11,17 @@ import { loadAkten } from './akten/aktenStore.js';
 import { belegViewer } from './akten/belegViewer.js';
 import { initLinks } from './akten/linkLaunch.js';
 
-// Hauptmenü: die Arbeitsbereiche; Programmupdate und Verbindungsprotokoll stehen abgesetzt daneben.
-// Später kommt «Dokument» (Word-Datei lesen, Belegstellen anklicken) dazu, siehe docs/PLAN.md.
+// Hauptmenü: die Arbeitsbereiche; Programmupdate und Verbindungsprotokoll stehen abgesetzt daneben
 const steps = [
-    { id: 'akten', label: 'Akten und Belegstellen', component: AktenView },
+    { id: 'dokument', label: 'Dokument', component: DokumentView },
+    { id: 'akten', label: 'Akten', component: AktenView },
 ];
 const extras = [
     { id: 'update', label: 'Programmupdate', component: UpdateView },
     { id: 'verbindung', label: 'Internetverbindungsprotokoll', component: VerbindungView },
 ];
 const tabs = [...steps, ...extras];
-const active = ref('akten');
+const active = ref('dokument');
 const current = computed(() => tabs.find(tab => tab.id === active.value).component);
 const loadError = ref('');
 
@@ -82,7 +83,7 @@ onMounted(async () => {
     </div>
 
     <main class="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6">
-      <KeepAlive><component :is="current" /></KeepAlive>
+      <KeepAlive><component :is="current" @navigate="active = $event" /></KeepAlive>
     </main>
 
     <footer class="border-t border-base-300 bg-base-100 text-xs opacity-80">
