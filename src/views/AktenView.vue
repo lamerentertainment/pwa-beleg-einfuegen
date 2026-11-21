@@ -96,7 +96,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
             v-model="query"
             type="search"
             class="input min-w-64 flex-1"
-            placeholder="z. B. pag. 10.1.7, 10.1.7 oder Reg. 2 Bel. 205"
+            placeholder="z. B. pag. 10.1.7, 3.1.205, R3B4 oder Reg. 4 Bel. 5 Ziff. 8"
             aria-label="Belegstelle"
             :disabled="!akten.supported"
           />

@@ -9,9 +9,9 @@
 // Grundlage: iusable_anonymization src/utils/aktenOrdner.js (dort eine Akte pro Fall).
 
 import { reactive } from 'vue';
-import { buildIndex, findBeleg, parseBelegstelle } from './belegstelle.js';
+import { buildIndex, findBeleg } from './belegstelle.js';
 import { extractZipEntry, readZipDirectory } from './zipReader.js';
-import { nameFromHandle, uniqueName } from './namen.js';
+import { nameFromHandle, parseEingabe, uniqueName } from './namen.js';
 
 const DB_NAME = 'akten';
 const STORE = 'akten';
@@ -291,7 +291,7 @@ export async function readAkte(akte, refresh = false) {
  *   beleg?: object, hit?: object}>} wirft, wenn die Akte nicht gelesen werden kann
  */
 export async function locateBeleg(akte, text, { request = false, refresh = false } = {}) {
-    const beleg = parseBelegstelle(text);
+    const beleg = parseEingabe(text);
     if (!beleg) return { status: 'notABeleg' };
     if (!akten.supported) return { status: 'unsupported', beleg };
     if (!akte) return { status: 'noAkte', beleg };

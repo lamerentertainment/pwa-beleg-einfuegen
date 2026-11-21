@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { belegLink, compactBeleg, nameFromHandle, parseBelegLink, uniqueName } from '../src/akten/namen.js';
+import { belegLink, compactBeleg, nameFromHandle, parseBelegLink, parseEingabe, uniqueName } from '../src/akten/namen.js';
 import { parseBelegstelle } from '../src/akten/belegstelle.js';
 
 describe('Kurznamen', () => {
@@ -58,5 +58,29 @@ describe('Links', () => {
         expect(parseBelegLink('https://x.example/')).toBeNull();
         expect(parseBelegLink('#akte=X')).toBeNull();
         expect(parseBelegLink('#b=hallo')).toMatchObject({ text: 'hallo', beleg: null });
+    });
+});
+
+describe('Eingabe im Suchfeld', () => {
+    it.each([
+        ['R3B4', 'Reg. 3 Bel. 4'],
+        ['r3 b 4', 'Reg. 3 Bel. 4'],
+        ['3.1.205', 'pag. 3.1.205'],
+        ['pag. 3.1.4 ff.', 'pag. 3.1.4'],
+        ['act. 3.1.4 f.', 'pag. 3.1.4'],
+        ['Bel. 3.1.4ff', 'pag. 3.1.4'],
+        ['(pag. 10.1.7 f.)', 'pag. 10.1.7'],
+        ['Reg. 4 Bel. 5 Ziff. 8', 'Reg. 4 Bel. 5'],
+        ['Reg. 4 Bel. 5 Ziff. 8 ff.', 'Reg. 4 Bel. 5'],
+        ['pag. 10.1.7 S. 3', 'pag. 10.1.7'],
+        ['pag. 10.1.7 Frage 15;', 'pag. 10.1.7'],
+    ])('%s → %s', (text, label) => {
+        expect(parseEingabe(text)?.label).toBe(label);
+    });
+
+    it('bleibt bei Unsinn null', () => {
+        expect(parseEingabe('hallo')).toBeNull();
+        expect(parseEingabe('5')).toBeNull();
+        expect(parseEingabe('ff.')).toBeNull();
     });
 });

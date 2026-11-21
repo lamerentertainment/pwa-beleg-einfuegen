@@ -133,7 +133,7 @@ onBeforeUnmount(() => {
           {{ v.label }} wäre in {{ v.path }}, die Datei hat aber nur {{ v.pages }} Seiten.
         </p>
         <p v-else-if="v.status === 'notABeleg'" class="text-error">
-          «{{ v.text }}» ist keine Belegstelle. Beispiele: 10.1.7, pag. 10.1.7, Reg. 2 Bel. 205
+          «{{ v.text }}» ist keine Belegstelle. Beispiele: pag. 10.1.7, 3.1.205, R3B4, Reg. 4 Bel. 5
         </p>
         <p v-else-if="v.status === 'unsupported'">Der Zugriff auf Akten geht nur in Chrome oder Edge.</p>
         <p v-else-if="v.status === 'noAkte'">

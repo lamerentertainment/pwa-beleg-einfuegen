@@ -58,5 +58,20 @@ export function parseBelegLink(url) {
     const params = new URLSearchParams(hash);
     const text = params.get('b') ?? params.get('beleg');
     if (!text) return null;
-    return { akte: params.get('akte')?.trim() || null, text, beleg: parseBelegstelle(text) };
+    return { akte: params.get('akte')?.trim() || null, text, beleg: parseEingabe(text) };
+}
+
+// Zusätze nach einer Belegstelle, die für das Öffnen keine Rolle spielen: "f.", "ff.", "Ziff. 8",
+// "S. 3", "Z. 12", "Rz. 4", "N. 2", "Frage 15" (auch mehrere), dazu Klammern und Satzzeichen.
+const SUFFIX_RE = /(?:\s*(?:ff?\.?|(?:Ziff|S|Z|Rz|N)\.?\s*\d+(?:\s*ff?\.)?|Frage\s*\d+))+\s*$/i;
+
+/**
+ * Liest eine Eingabe im Suchfeld oder eine kopierte Belegstelle: "R3B4", "3.1.205",
+ * "(pag. 3.1.4 ff.)", "Reg. 4 Bel. 5 Ziff. 8".
+ * @returns {{series: string, n: number, label: string}|null}
+ */
+export function parseEingabe(text) {
+    const clean = String(text ?? '').replace(/[\s ]+/g, ' ').trim()
+        .replace(/^[(\[]\s*/, '').replace(/[\s.,;:)\]]+$/, '');
+    return parseBelegstelle(clean) ?? parseBelegstelle(clean.replace(SUFFIX_RE, ''));
 }
