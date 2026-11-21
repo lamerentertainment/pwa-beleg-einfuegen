@@ -2,9 +2,8 @@
 # Die Live-Version zeigt den Build in der Fusszeile.
 #
 # Einrichtung (einmalig, siehe README.md «Veröffentlichen»):
-#   1. Firebase-Projekt pwa-beleg-einfuegen anlegen (Projekt-ID wie in .firebaserc)
+#   1. Website pwa-beleg-einfuegen im Firebase-Projekt pwa-pdf-einfuegen anlegen (.firebaserc)
 #   2. Service-Account-Schlüssel als Secret FIREBASE_SERVICE_ACCOUNT hinterlegen
-#      (firebase init hosting:github erledigt beides)
 #   3. Repository-Variable FIREBASE_DEPLOY=true setzen – erst dann läuft der Deploy-Schritt
 name: Test und Deploy
 

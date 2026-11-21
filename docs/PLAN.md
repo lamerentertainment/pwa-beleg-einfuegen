@@ -32,8 +32,9 @@ Repository, Torwächter (Service Worker), CSP, Programmupdate auf Knopfdruck, Ve
 Deploy-Workflow, Tests. Manifest mit `launch_handler: focus-existing`, damit Links im schon offenen
 App-Fenster landen.
 
-Offen: Firebase-Projekt, Secret, Variable `FIREBASE_DEPLOY`, DNS für beleg.einfuegen.ch (README
-«Veröffentlichen»).
+Hosting: zweite Website `pwa-beleg-einfuegen` im bestehenden Firebase-Projekt `pwa-pdf-einfuegen`
+(kein neues Projekt nötig). Offen: Website anlegen, Secret, Variable `FIREBASE_DEPLOY`, DNS für
+beleg.einfuegen.ch (README «Veröffentlichen»).
 
 ### Etappe 1 – Akten verknüpfen, Belegstelle nachschlagen ✅ (0.1.0)
 

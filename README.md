@@ -64,11 +64,24 @@ npm run build && npm run preview   # mit Torwächter, so wie ausgeliefert
 
 ## Veröffentlichen
 
+Die App ist eine **zweite Website im Firebase-Projekt `pwa-pdf-einfuegen`** (Site-ID
+`pwa-beleg-einfuegen`, siehe [`.firebaserc`](.firebaserc)). Ein eigenes Projekt braucht es nicht.
+Jede Website hat ihre eigene Domain und damit ihren eigenen Browser-Speicher; die Apps sehen also
+die Akten der anderen nicht.
+
 Der Workflow [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) testet und baut jeden
 Push. Veröffentlicht wird `main`, sobald einmalig eingerichtet ist:
 
-1. Firebase-Projekt `pwa-beleg-einfuegen` anlegen (`firebase projects:create pwa-beleg-einfuegen`).
-2. `firebase init hosting:github` hinterlegt das Secret `FIREBASE_SERVICE_ACCOUNT`.
-3. Repository-Variable `FIREBASE_DEPLOY` auf `true` setzen.
-4. In der Firebase-Konsole die Domain `beleg.einfuegen.ch` verbinden und den angezeigten DNS-Eintrag
-   beim Anbieter von einfuegen.ch setzen.
+```sh
+# 1. Website im bestehenden Projekt anlegen
+firebase hosting:sites:create pwa-beleg-einfuegen --project pwa-pdf-einfuegen
+# 2. Schlüssel des GitHub-Dienstkontos dieses Projekts als Secret hinterlegen
+gcloud iam service-accounts keys create /tmp/sa.json \
+  --iam-account github-action-1459208052@pwa-pdf-einfuegen.iam.gserviceaccount.com
+gh secret set FIREBASE_SERVICE_ACCOUNT -R lamerentertainment/pwa-beleg-einfuegen < /tmp/sa.json && rm /tmp/sa.json
+# 3. Deploy-Schritt einschalten
+gh variable set FIREBASE_DEPLOY -R lamerentertainment/pwa-beleg-einfuegen --body true
+```
+
+4. In der Firebase-Konsole (Hosting → Website `pwa-beleg-einfuegen` → Benutzerdefinierte Domain)
+   `beleg.einfuegen.ch` verbinden und den angezeigten DNS-Eintrag beim Anbieter von einfuegen.ch setzen.
