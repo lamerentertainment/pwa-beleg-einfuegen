@@ -72,10 +72,10 @@ function open(e) {
       <template v-else-if="v.status === 'ok'">
         <p class="text-xs opacity-70">
           {{ v.data.count }} Aktenstellen aus «{{ v.path }}»<template v-if="filter.trim()">, {{ shown }} passen zum Filter</template>.
-          Ein Klick öffnet die erste Seite rechts; rot = in der Akte nicht gefunden.
+          Register aufklappen oder filtern; ein Klick auf einen Eintrag öffnet die erste Seite rechts; rot = in der Akte nicht gefunden.
         </p>
         <p v-if="!registers.length" class="text-sm opacity-60">Nichts gefunden.</p>
-        <details v-for="reg in registers" :key="reg.nr" class="verzeichnis-register" :open="!!filter.trim() || !isEmptyRegister(reg)">
+        <details v-for="reg in registers" :key="reg.nr" class="verzeichnis-register" :open="!!filter.trim()">
           <summary class="cursor-pointer select-none py-1 font-semibold">
             Register {{ reg.nr }} <span class="font-normal opacity-80">{{ reg.title }}</span>
           </summary>

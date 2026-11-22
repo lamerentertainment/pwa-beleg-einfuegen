@@ -12,6 +12,10 @@ import AktenVerzeichnis from '../components/AktenVerzeichnis.vue';
 const emit = defineEmits(['navigate']);
 
 const query = ref('');
+// Akten: nur die gewählte zeigen; zum Wechseln oder Verknüpfen aufklappen
+const expanded = ref(false);
+const showAll = computed(() => expanded.value || !akten.list.length || !activeAkte());
+const visibleAkten = computed(() => (showAll.value ? akten.list : akten.list.filter(a => a.id === akten.activeId)));
 const queryInput = ref(null);
 const addError = ref('');
 const editing = ref(null);
@@ -29,6 +33,7 @@ async function add(kind) {
     addError.value = '';
     try {
         await addAkte(kind);
+        expanded.value = false;
     } catch (err) {
         if (err?.name !== 'AbortError') addError.value = err.message;
     }
@@ -95,6 +100,7 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
       <div class="card-body gap-3">
         <h2 class="card-title">Belegstelle nachschlagen</h2>
         <div class="flex flex-wrap items-start gap-2">
+        <QuickPaste v-if="akten.supported" @navigate="emit('navigate', $event)" />
         <form class="flex min-w-80 flex-[2] flex-wrap items-center gap-2" @submit.prevent="open">
           <input
             ref="queryInput"
@@ -116,26 +122,29 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
           </select>
           <button class="btn btn-primary" :disabled="!query.trim() || !akten.supported">Öffnen</button>
         </form>
-        <QuickPaste v-if="akten.supported" @navigate="emit('navigate', $event)" />
         </div>
         <p class="text-xs opacity-70">
           Die Seite erscheint rechts. Taste <kbd class="kbd kbd-xs">/</kbd> springt hierher,
           <kbd class="kbd kbd-xs">Esc</kbd> schliesst die Ansicht.
-          In die Schnellablage rechts einen kopierten Absatz einfügen (Ctrl+V): Die erste Belegstelle öffnet
+          In die Schnellablage links einen kopierten Absatz einfügen (Ctrl+V): Die erste Belegstelle öffnet
           sich sofort, die übrigen stehen darunter zum Anklicken.
           <template v-if="active"> Gesucht wird in der Akte «{{ active.name }}».</template>
         </p>
       </div>
     </section>
 
-    <AktenVerzeichnis v-if="active" :akte="active" />
-
     <!-- Verknüpfte Akten -->
     <section class="card bg-base-100 shadow-sm">
       <div class="card-body gap-3">
         <div class="flex flex-wrap items-center gap-2">
           <h2 class="card-title">Akten</h2>
-          <div class="ml-auto flex gap-2">
+          <button
+            v-if="akten.list.length && active"
+            class="btn btn-sm btn-ghost ml-auto"
+            :aria-expanded="expanded"
+            @click="expanded = !expanded"
+          >{{ expanded ? 'Zuklappen' : akten.list.length > 1 ? `Andere Akte wählen (${akten.list.length})` : 'Akte hinzufügen' }}</button>
+          <div v-if="showAll" class="flex w-full flex-wrap justify-end gap-2">
             <button class="btn btn-sm btn-primary" :disabled="!akten.supported" @click="add('ordner')">
               <FolderIcon class="size-4" /> Ordner verknüpfen
             </button>
@@ -146,16 +155,16 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
               class="btn btn-sm btn-ghost"
               :disabled="!akten.supported"
               title="Erfundene Akte zum Ausprobieren, passend zum Beispiel-Zirkulationsblatt unter «Dokument»"
-              @click="addBeispielAkte().catch(err => { addError = err.message; })"
+              @click="addBeispielAkte().then(() => { expanded = false; }, err => { addError = err.message; })"
             >Beispielakte</button>
           </div>
         </div>
-        <p class="text-sm opacity-80">
+        <p v-if="showAll" class="text-sm opacity-80">
           Ein Ordner (mit Unterordnern) oder eine ZIP-Datei mit den PDF einer Akte. Nichts wird kopiert: Der Browser
           erhält nur Lesezugriff. Die PDF werden an ihrem Namen erkannt, z. B. <code>pag_10_1_1-12.pdf</code>,
           <code>R2B200ff.pdf</code>, <code>R4.pdf</code>. Der Kurzname der Akte steht in Links auf eine Belegstelle.
         </p>
-        <p class="text-xs opacity-70">
+        <p v-if="showAll" class="text-xs opacity-70">
           Zur Rückfrage des Browsers («Dateien hochladen?», «Dateien ansehen?»): Den Wortlaut legt der Browser fest,
           die App kann ihn nicht ändern. Sie verlangt nur Lesezugriff; hochgeladen oder verändert wird nichts, und im
           Modus «Lokal» lässt der Torwächter ohnehin keine Verbindung ins Internet zu.
@@ -167,14 +176,14 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
         </p>
 
         <ul class="divide-y divide-base-300">
-          <li v-for="akte in akten.list" :key="akte.id" class="flex flex-wrap items-center gap-x-3 gap-y-2 py-2 text-sm">
+          <li v-for="akte in visibleAkten" :key="akte.id" class="flex flex-wrap items-center gap-x-3 gap-y-2 py-2 text-sm">
             <input
               type="radio"
               class="radio radio-sm"
               name="aktive-akte"
               :checked="akten.activeId === akte.id"
               :aria-label="`Akte ${akte.name} wählen`"
-              @change="setActive(akte.id)"
+              @change="setActive(akte.id); expanded = false"
             />
             <div class="min-w-48">
               <input
@@ -230,6 +239,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
         </ul>
       </div>
     </section>
+
+    <AktenVerzeichnis v-if="active" :akte="active" />
 
     <!-- Inhalt der gewählten Akte -->
     <section v-if="active?.index" class="card bg-base-100 shadow-sm">
