@@ -1,5 +1,6 @@
 // Übernommen aus iusable_anonymization (src/utils/belegstelle.js, Stand 36e93a6). Änderungen dort
 // und hier bewusst nachführen; die Tests (tests/belegstelle.test.js) sind mitkopiert.
+// Hier erweitert (0.6.0): Aufzählungen «Reg. 4 Bel. 56, Bel. 67, 70» und «pag. 3.1.4, .5, 7».
 
 // Finds the file and page of a Belegstelle ("pag. 10.1.7", "Reg. 2 Bel. 205") in a case's folder
 // of original files. The files are recognised by their names (actPagination.js); this module
@@ -93,17 +94,28 @@ export function findBeleg(index, beleg) {
 
 // Belegstellen in running text. Only with a prefix ("pag. 10.1.7", "Bel. 10.1.7", "act. 10.1.7",
 // "Reg. 2 Bel. 205", "R2B205"): a bare "10.1.7" could be a date or an article. A range stays in
-// the link ("pag. 10.1.7–12" opens 10.1.7); further numbers of a list are linked on their own
-// ("pag. 10.1.7, 10.1.9 und 10.2.3"), except dates ("12.3.2024").
+// the link ("pag. 10.1.7–12" opens 10.1.7); further numbers of a list are linked on their own:
+//   "pag. 10.1.7, 10.1.9 und 10.2.3" (except dates "12.3.2024")
+//   "pag. 3.1.4, .5, .7" and "pag. 3.1.4, 5, 7"      → 3.1.5, 3.1.7 (last level replaced)
+//   "Reg. 4 Bel. 56, Bel. 67, 70" and "R4B56, 67"     → Reg. 4 Bel. 67, Reg. 4 Bel. 70
+// A bare number ("5", "70") only counts when a separator, a bracket, "f."/"ff.", a full stop or the
+// end follows,
+// so "pag. 10.1.7, 3 Personen" stays as it is.
 const NUM = String.raw`\d+(?:\.\d+)*`;
 const RANGE = String.raw`(?:\s*[-–]\s*\d+(?:\.\d+)*)?`;
 const SEP = String.raw`\s*(?:,|;|/|und|sowie|bzw\.|resp\.)\s*`;
+const BARE_END = String.raw`(?=\s*(?:[,;:)\]/]|und\b|sowie\b|bzw\.|resp\.|ff?\.|$)|\.(?:\s|$))`;
+const BARE = String.raw`\d+(?:\s*[-–]\s*\d+)?(?![\d.]*\d)${BARE_END}`;
+const REG_LIST = String.raw`(?:${SEP}(?:(?:Bel(?:eg)?\.?|B)\s*\d+(?:\s*[-–]\s*\d+)?|${BARE}))*`;
+const PAG_LIST = String.raw`(?:${SEP}(?:\d+(?:\.\d+)+${RANGE}|\.\d+(?:\s*[-–]\s*\.?\d+)?|${BARE}))*`;
 const IN_TEXT_RE = new RegExp(
-    String.raw`\b(?:(Reg(?:ister)?\.?\s*\d+\s*,?\s*Bel(?:eg)?\.?\s*\d+|R\d+\s*B\s*\d+)${RANGE}`
-    + String.raw`|(?:pag|Bel|act)\.?\s*(${NUM})${RANGE}((?:${SEP}\d+(?:\.\d+)+${RANGE})*))(?![\d.]*\d)`,
+    String.raw`\b(?:(Reg(?:ister)?\.?\s*\d+\s*,?\s*Bel(?:eg)?\.?\s*\d+|R\d+\s*B\s*\d+)${RANGE}(${REG_LIST})`
+    + String.raw`|(?:pag|Bel|act)\.?\s*(${NUM})${RANGE}(${PAG_LIST}))(?![\d.]*\d)`,
     'gi',
 );
-const LIST_ITEM_RE = new RegExp(String.raw`(\d+(?:\.\d+)+)${RANGE}`, 'g');
+// Items of a list: full number | ".5" | bare "5" (with range)
+const PAG_ITEM_RE = /(\d+(?:\.\d+)+)(?:\s*[-–]\s*\d+(?:\.\d+)*)?|\.(\d+)(?:\s*[-–]\s*\.?\d+)?|(\d+)(?:\s*[-–]\s*\d+)?/g;
+const REG_ITEM_RE = /(?:(?:Bel(?:eg)?\.?|B)\s*)?(\d+)(?:\s*[-–]\s*\d+)?/gi;
 const DATE_RE = /^\d{1,2}\.\d{1,2}\.(?:19|20)\d\d$/;
 
 /**
@@ -114,17 +126,33 @@ const DATE_RE = /^\d{1,2}\.\d{1,2}\.(?:19|20)\d\d$/;
 export function findBelegstellen(text) {
     const found = [];
     for (const match of String(text ?? '').matchAll(IN_TEXT_RE)) {
-        const [whole, reg, first, list = ''] = match;
+        const [whole, reg, regList = '', first, pagList = ''] = match;
+        const list = reg ? regList : pagList;
         const listStart = match.index + whole.length - list.length;
         const head = whole.slice(0, whole.length - list.length);
         const beleg = parseBelegstelle(reg ?? `pag. ${first}`);
         if (!beleg) continue;
         found.push({ start: match.index, end: match.index + head.length, beleg });
-        for (const item of list.matchAll(LIST_ITEM_RE)) {
-            if (DATE_RE.test(item[1])) continue;
-            const listBeleg = parseBelegstelle(`pag. ${item[1]}`);
+        const add = (item, listBeleg) => {
             const start = listStart + item.index;
             if (listBeleg) found.push({ start, end: start + item[0].length, beleg: listBeleg });
+        };
+        if (reg) {
+            const register = beleg.series.slice(4);
+            for (const item of list.matchAll(REG_ITEM_RE)) add(item, parseBelegstelle(`Reg. ${register} Bel. ${item[1]}`));
+            continue;
+        }
+        // Base for ".5" and "5": the last full number of the list
+        let base = first.split('.');
+        for (const item of list.matchAll(PAG_ITEM_RE)) {
+            const [, full, dotted, bare] = item;
+            if (full) {
+                if (DATE_RE.test(full)) continue;
+                base = full.split('.');
+                add(item, parseBelegstelle(`pag. ${full}`));
+            } else {
+                add(item, parseBelegstelle(`pag. ${[...base.slice(0, -1), dotted ?? bare].join('.')}`));
+            }
         }
     }
     return found;

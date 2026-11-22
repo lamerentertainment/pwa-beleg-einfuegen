@@ -122,3 +122,33 @@ describe('protectBelegstellen', () => {
             'Aussage <span class="beleg-link" data-beleg="pag. 10.1.3">pag. 10.1.3</span> &amp; <mark>3</mark> Zeugen');
     });
 });
+
+describe('findBelegstellen: Aufzählungen', () => {
+    const find = text => findBelegstellen(text).map(h => [h.beleg.label, text.slice(h.start, h.end)]);
+
+    it('Reg. 4 Bel. 56, Bel. 67, Bel. 70', () => {
+        expect(find('(Reg. 4 Bel. 56, Bel. 67, Bel. 70)')).toEqual([
+            ['Reg. 4 Bel. 56', 'Reg. 4 Bel. 56'], ['Reg. 4 Bel. 67', 'Bel. 67'], ['Reg. 4 Bel. 70', 'Bel. 70']]);
+    });
+
+    it('Reg. 4 Bel. 56, 67, 70 (auch am Satzende) und R4B56, 67', () => {
+        expect(find('Reg. 4 Bel. 56, 67, 70.').map(h => h[0])).toEqual(['Reg. 4 Bel. 56', 'Reg. 4 Bel. 67', 'Reg. 4 Bel. 70']);
+        expect(find('R4B56, 67 und 70')).toEqual([['Reg. 4 Bel. 56', 'R4B56'], ['Reg. 4 Bel. 67', '67'], ['Reg. 4 Bel. 70', '70']]);
+    });
+
+    it('pag. 3.1.4, .5, .7 und pag. 3.1.4, 5 und 7 f.', () => {
+        expect(find('(pag. 3.1.4, .5, .7)')).toEqual([['pag. 3.1.4', 'pag. 3.1.4'], ['pag. 3.1.5', '.5'], ['pag. 3.1.7', '.7']]);
+        expect(find('pag. 3.1.4, 5 und 7 f.').map(h => h[0])).toEqual(['pag. 3.1.4', 'pag. 3.1.5', 'pag. 3.1.7']);
+        expect(find('pag. 3.1.4-6, .8-9').map(h => h[0])).toEqual(['pag. 3.1.4', 'pag. 3.1.8']);
+    });
+
+    it('kurze Nummern beziehen sich auf die letzte volle', () => {
+        expect(find('pag. 10.1.3, 10.2.1, .4').map(h => h[0])).toEqual(['pag. 10.1.3', 'pag. 10.2.1', 'pag. 10.2.4']);
+    });
+
+    it('keine falschen Treffer', () => {
+        expect(find('pag. 10.1.7, 3 Personen waren dabei').map(h => h[0])).toEqual(['pag. 10.1.7']);
+        expect(find('pag. 10.1.7, 12.3.2024').map(h => h[0])).toEqual(['pag. 10.1.7']);
+        expect(find('Reg. 4 Bel. 5, 2 Zeugen').map(h => h[0])).toEqual(['Reg. 4 Bel. 5']);
+    });
+});

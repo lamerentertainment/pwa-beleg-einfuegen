@@ -104,6 +104,11 @@ weitere Klicks zur nächsten Fundstelle; Klick auf den Beleg öffnet die Aktense
 zeigt unter jedem Beleg jede Fundstelle mit wenigen Wörtern davor und danach (doppelt zitiert =
 zwei Zeilen; anklickbar). Die App nutzt die ganze Fensterbreite.
 
+**Aufzählungen** (0.6.0): «Reg. 4 Bel. 56, Bel. 67, Bel. 70», «Reg. 4 Bel. 56, 67, 70», «R4B56, 67»,
+«pag. 3.1.4, .5, .7» und «pag. 3.1.4, 5 und 7» – jede Nummer ist eine eigene Stelle (kurze Nummern
+ersetzen die letzte Stufe der vorangehenden vollen). Eine blosse Zahl zählt nur vor Komma, «und»,
+Klammer, «f./ff.», Punkt oder Ende («pag. 10.1.7, 3 Personen» bleibt Text).
+
 **Aktenverzeichnis** (0.5.0): Liegt in der Akte eine PDF «Aktenverzeichnis» (am wenigsten tief),
 liest [`aktenverzeichnis.js`](../src/akten/aktenverzeichnis.js) deren Textebene mit pdf.js (kein
 OCR) und zerlegt sie in Register › Gruppe › Einträge (Seiten von–bis, Datum, Beschreibung;
