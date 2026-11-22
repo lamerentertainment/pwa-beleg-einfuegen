@@ -3,7 +3,8 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { ArchiveBoxIcon, FolderIcon } from '@heroicons/vue/24/outline';
 import {
-    activeAkte, addAkte, addBeispielAkte, akten, allowAkte, isZip, readAkte, removeAkte, renameAkte, replaceHandle, setActive,
+    activeAkte, addBeispielAkte, akten, allowAkte, COPY_CONFIRM_BYTES, copySupported, createAkte, freeStorage, isZip,
+    measureAkte, pickAkte, readAkte, removeAkte, renameAkte, replaceHandle, setActive,
 } from '../akten/aktenStore.js';
 import { showBeleg } from '../akten/belegViewer.js';
 import QuickPaste from '../components/QuickPaste.vue';
@@ -29,13 +30,71 @@ function open() {
     if (query.value.trim()) showBeleg(akten.activeId, query.value.trim());
 }
 
+// --- Verknüpfen oder kopieren ---------------------------------------------------------------
+
+// Kopie in den App-Speicher: bewusst nicht voreingestellt und nicht gemerkt
+const copyMode = ref(false);
+const measuring = ref(false);
+const pending = ref(null); // {handle, info, free}: wartet auf Bestätigung (gross)
+const progress = ref(null);
+let abortCopy = null;
+
+function formatBytes(bytes) {
+    const mb = bytes / 1024 / 1024;
+    if (mb >= 1024) return `${(mb / 1024).toFixed(1)} GB`;
+    if (mb < 0.1) return '< 0.1 MB';
+    return `${mb < 10 ? mb.toFixed(1) : Math.round(mb)} MB`;
+}
+
 async function add(kind) {
     addError.value = '';
+    pending.value = null;
+    let handle;
     try {
-        await addAkte(kind);
-        expanded.value = false;
+        handle = await pickAkte(kind);
     } catch (err) {
         if (err?.name !== 'AbortError') addError.value = err.message;
+        return;
+    }
+    if (!copyMode.value || !copySupported) {
+        await finish(handle);
+        return;
+    }
+    measuring.value = true;
+    try {
+        const info = await measureAkte(handle);
+        const free = await freeStorage();
+        if (!info.files.length) {
+            addError.value = 'Im gewählten Ordner liegen keine PDF.';
+        } else if (free !== null && info.bytes > free) {
+            addError.value = `Zu wenig Platz im App-Speicher: Die Akte braucht ${formatBytes(info.bytes)}, frei sind etwa ${formatBytes(free)}. Ohne Kopie verknüpfen geht.`;
+            pending.value = { handle, info, free, noRoom: true };
+        } else if (info.bytes > COPY_CONFIRM_BYTES) {
+            pending.value = { handle, info, free };
+        } else {
+            await finish(handle, info);
+        }
+    } catch (err) {
+        addError.value = err.message;
+    } finally {
+        measuring.value = false;
+    }
+}
+
+async function finish(handle, info = null) {
+    pending.value = null;
+    try {
+        if (info) {
+            abortCopy = new AbortController();
+            progress.value = { files: 0, totalFiles: info.files.length, bytes: 0, totalBytes: info.bytes, path: '' };
+        }
+        await createAkte(handle, info ? { copy: info, onProgress: p => (progress.value = p), signal: abortCopy.signal } : {});
+        expanded.value = false;
+    } catch (err) {
+        addError.value = err?.name === 'AbortError' ? 'Kopieren abgebrochen; es wurde nichts gespeichert.' : err.message;
+    } finally {
+        progress.value = null;
+        abortCopy = null;
     }
 }
 
@@ -47,8 +106,15 @@ async function replace(akte, kind) {
     }
 }
 
+// Eine Kopie zu löschen ist teuer (neu kopieren dauert): deshalb ein zweiter Klick
+const confirmRemove = ref(null);
 async function remove(akte) {
     // Kein confirm(): Dialoge des Browsers blockieren die Seite; die Verknüpfung ist schnell neu gesetzt
+    if (akte.copy && confirmRemove.value !== akte.id) {
+        confirmRemove.value = akte.id;
+        return;
+    }
+    confirmRemove.value = null;
     await removeAkte(akte);
 }
 
@@ -145,10 +211,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
             @click="expanded = !expanded"
           >{{ expanded ? 'Zuklappen' : akten.list.length > 1 ? `Andere Akte wählen (${akten.list.length})` : 'Akte hinzufügen' }}</button>
           <div v-if="showAll" class="flex w-full flex-wrap justify-end gap-2">
-            <button class="btn btn-sm btn-primary" :disabled="!akten.supported" @click="add('ordner')">
+            <button class="btn btn-sm btn-primary" :disabled="!akten.supported || !!progress || measuring" @click="add('ordner')">
               <FolderIcon class="size-4" /> Ordner verknüpfen
             </button>
-            <button class="btn btn-sm" :disabled="!akten.supported" @click="add('zip')">
+            <button class="btn btn-sm" :disabled="!akten.supported || !!progress || measuring" @click="add('zip')">
               <ArchiveBoxIcon class="size-4" /> ZIP-Datei verknüpfen
             </button>
             <button
@@ -160,8 +226,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
           </div>
         </div>
         <p v-if="showAll" class="text-sm opacity-80">
-          Ein Ordner (mit Unterordnern) oder eine ZIP-Datei mit den PDF einer Akte. Nichts wird kopiert: Der Browser
-          erhält nur Lesezugriff. Die PDF werden an ihrem Namen erkannt, z. B. <code>pag_10_1_1-12.pdf</code>,
+          Ein Ordner (mit Unterordnern) oder eine ZIP-Datei mit den PDF einer Akte. Ohne die Option «In den App-Speicher
+          kopieren» wird nichts kopiert: Der Browser erhält nur Lesezugriff auf das Original. Die PDF werden an ihrem Namen erkannt, z. B. <code>pag_10_1_1-12.pdf</code>,
           <code>R2B200ff.pdf</code>, <code>R4.pdf</code>. Der Kurzname der Akte steht in Links auf eine Belegstelle.
         </p>
         <p v-if="showAll" class="text-xs opacity-70">
@@ -169,6 +235,53 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
           die App kann ihn nicht ändern. Sie verlangt nur Lesezugriff; hochgeladen oder verändert wird nichts, und im
           Modus «Lokal» lässt der Torwächter ohnehin keine Verbindung ins Internet zu.
         </p>
+        <label v-if="showAll && copySupported" class="flex cursor-pointer items-start gap-3 rounded-box bg-base-200 p-3 text-sm">
+          <input v-model="copyMode" type="checkbox" class="checkbox checkbox-sm mt-0.5" :disabled="!!progress" />
+          <span>
+            <span class="font-semibold">Inhalt in den App-Speicher kopieren</span> – für Akten auf einem Netzlaufwerk
+            <span class="mt-1 block opacity-80">
+              Beim Verknüpfen werden die PDF des Ordners (bzw. die ZIP-Datei) einmal in den Speicher dieses Browsers
+              kopiert. Danach lässt sich die App mit dieser Akte <b>vollständig ohne Internetverbindung</b> und ohne
+              Netzlaufwerk starten und nutzen, auch unterwegs. Die Kopie bleibt auf diesem Rechner (sie geht nicht ins
+              Internet), bis du die Akte entfernst. Spätere Änderungen am Original werden nicht übernommen; dafür die Akte
+              entfernen und neu kopieren. Ab {{ formatBytes(COPY_CONFIRM_BYTES) }} fragt die App vor dem Kopieren nach.
+            </span>
+          </span>
+        </label>
+
+        <p v-if="measuring" class="flex items-center gap-2 text-sm opacity-80">
+          <span class="loading loading-spinner loading-sm" /> Grösse wird ermittelt …
+        </p>
+
+        <div v-if="pending" role="alert" class="alert alert-warning alert-soft flex-col items-start gap-2 text-sm">
+          <p>
+            «{{ pending.handle.name }}» ist <b>{{ formatBytes(pending.info.bytes) }}</b> gross
+            ({{ pending.info.files.length }} {{ pending.info.files.length === 1 ? 'Datei' : 'PDF' }}).
+            <template v-if="!pending.noRoom">
+              Wirklich in den App-Speicher kopieren? Das dauert eine Weile und belegt so viel Platz auf diesem Rechner<template v-if="pending.free">
+              (frei: etwa {{ formatBytes(pending.free) }})</template>.
+            </template>
+          </p>
+          <div class="flex flex-wrap gap-2">
+            <button v-if="!pending.noRoom" class="btn btn-sm btn-warning" @click="finish(pending.handle, pending.info)">
+              Ja, {{ formatBytes(pending.info.bytes) }} kopieren
+            </button>
+            <button class="btn btn-sm" @click="finish(pending.handle)">Nur verknüpfen (ohne Kopie)</button>
+            <button class="btn btn-sm btn-ghost" @click="pending = null; addError = ''">Abbrechen</button>
+          </div>
+        </div>
+
+        <div v-if="progress" class="space-y-1 text-sm">
+          <div class="flex items-center gap-2">
+            <span class="flex-1">
+              Kopiere {{ progress.files }} von {{ progress.totalFiles }} · {{ formatBytes(progress.bytes) }} von {{ formatBytes(progress.totalBytes) }}
+            </span>
+            <button class="btn btn-ghost btn-xs" @click="abortCopy?.abort()">Abbrechen</button>
+          </div>
+          <progress class="progress progress-primary w-full" :value="progress.bytes" :max="progress.totalBytes || 1" />
+          <p class="truncate text-xs opacity-60">{{ progress.path }}</p>
+        </div>
+
         <p v-if="addError" class="text-sm text-error">{{ addError }}</p>
 
         <p v-if="akten.loaded && !akten.list.length && akten.supported" class="text-sm opacity-60">
@@ -204,7 +317,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
               >{{ akte.name }}</button>
               <div class="flex items-center gap-1 text-xs opacity-60">
                 <component :is="isZip(akte.handle) ? ArchiveBoxIcon : FolderIcon" class="size-3.5" />
-                {{ akte.handle.name }}<span v-if="akte.temporary">&nbsp;· mitgeliefert, bis zum Neuladen</span>
+                <template v-if="akte.copy">
+                  Kopie von «{{ akte.copy.source }}» im App-Speicher · {{ formatBytes(akte.copy.bytes) }} ·
+                  {{ new Date(akte.copy.at).toLocaleDateString('de-CH') }}
+                </template>
+                <template v-else>{{ akte.handle.name }}</template><span v-if="akte.temporary">&nbsp;· mitgeliefert, bis zum Neuladen</span>
               </div>
             </div>
 
@@ -228,12 +345,16 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
                 :disabled="akte.reading || akte.permission !== 'granted'"
                 @click="readAkte(akte, true)"
               >Neu einlesen</button>
-              <button v-if="!akte.temporary" class="btn btn-ghost btn-xs" @click="replace(akte, isZip(akte.handle) ? 'zip' : 'ordner')">
+              <button v-if="!akte.temporary && !akte.copy" class="btn btn-ghost btn-xs" @click="replace(akte, isZip(akte.handle) ? 'zip' : 'ordner')">
                 {{ isZip(akte.handle) ? 'Andere ZIP' : 'Anderer Ordner' }}
               </button>
-              <button class="btn btn-ghost btn-xs text-error" title="Verknüpfung lösen (die Dateien bleiben)" @click="remove(akte)">
-                Entfernen
-              </button>
+              <button
+                class="btn btn-ghost btn-xs text-error"
+                :class="{ 'btn-error btn-soft': confirmRemove === akte.id }"
+                :title="akte.copy ? 'Akte entfernen und die Kopie im App-Speicher löschen (das Original bleibt)' : 'Verknüpfung lösen (die Dateien bleiben)'"
+                @click="remove(akte)"
+                @blur="confirmRemove = null"
+              >{{ confirmRemove === akte.id ? 'Kopie wirklich löschen?' : 'Entfernen' }}</button>
             </div>
           </li>
         </ul>

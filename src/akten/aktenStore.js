@@ -44,8 +44,9 @@ async function run(mode, action) {
 
 function save(akte) {
     if (akte.temporary) return Promise.resolve();
-    const { id, name, handle, addedAt } = akte;
-    return run('readwrite', s => s.put({ id, name, handle, addedAt }));
+    const { id, name, handle, addedAt, copy = null } = akte;
+    // copy ist im reaktiven Objekt ein Proxy, den IndexedDB nicht speichern kann
+    return run('readwrite', s => s.put({ id, name, handle, addedAt, copy: copy ? { ...copy } : null }));
 }
 
 // --- Zustand ---------------------------------------------------------------------------------
@@ -56,6 +57,8 @@ function save(akte) {
  * @property {string} name Kurzname, unter dem Links die Akte finden ("ST.2026.123")
  * @property {FileSystemDirectoryHandle|FileSystemFileHandle} handle Ordner oder ZIP-Datei
  * @property {number} addedAt
+ * @property {{source: string, bytes: number, files: number, at: number}|null} [copy] Kopie im
+ *   App-Speicher (OPFS) statt Verknüpfung; `handle` zeigt dann auf die Kopie
  * @property {'granted'|'prompt'|'denied'|null} permission
  * @property {boolean} reading
  * @property {{entries: Array, unrecognized: string[], excerpts: string[]}|null} index
@@ -151,13 +154,26 @@ async function pick(kind) {
  * Wirft AbortError, wenn der Dialog abgebrochen wird.
  */
 export async function addAkte(kind) {
-    const handle = await pick(kind);
-    const akte = wrap({
-        id: crypto.randomUUID(),
-        name: uniqueName(nameFromHandle(handle), akten.list),
-        handle,
-        addedAt: Date.now(),
-    });
+    return createAkte(await pick(kind));
+}
+
+/** Nur den Dialog zeigen (für den Ablauf mit Kopie: erst wählen, dann messen, dann anlegen). */
+export const pickAkte = pick;
+
+/**
+ * Legt eine Akte zu einem gewählten Ordner bzw. einer ZIP-Datei an.
+ * @param {FileSystemHandle} handle
+ * @param {{copy?: {files: Array, bytes: number}, onProgress?: Function, signal?: AbortSignal}} [options]
+ *   `copy`: vorher mit measureAkte ermittelt; dann wird der Inhalt in den App-Speicher kopiert
+ */
+export async function createAkte(handle, { copy = null, onProgress, signal } = {}) {
+    const id = crypto.randomUUID();
+    const record = { id, name: uniqueName(nameFromHandle(handle), akten.list), handle, addedAt: Date.now() };
+    if (copy) {
+        record.handle = await copyToStorage(id, handle, copy.files, { onProgress, signal });
+        record.copy = { source: handle.name, bytes: copy.bytes, files: copy.files.length, at: Date.now() };
+    }
+    const akte = wrap(record);
     await save(akte);
     akten.list = [...akten.list, akte].sort(byName);
     setActive(akte.id);
@@ -185,9 +201,90 @@ export async function renameAkte(akte, name) {
 /** Löst die Verknüpfung. Die Dateien selbst bleiben unberührt. */
 export async function removeAkte(akte) {
     if (!akte.temporary) await run('readwrite', s => s.delete(akte.id));
+    if (akte.copy) await deleteCopy(akte.id).catch(err => console.warn('[akten] Kopie löschen', err));
     indexes.delete(akte.id);
     akten.list = akten.list.filter(a => a.id !== akte.id);
     if (akten.activeId === akte.id) setActive(null);
+}
+
+// --- Kopie im App-Speicher ---------------------------------------------------------------------
+//
+// Für Akten auf Netzlaufwerken: Der Inhalt wird in den privaten Dateispeicher des Browsers
+// (Origin Private File System) kopiert. Danach braucht die Akte weder das Laufwerk noch eine
+// Erlaubnis; die Kopie bleibt auf diesem Rechner, bis die Akte entfernt wird. Aus einem Ordner
+// werden nur die PDF kopiert (mit ihren Unterordnern), eine ZIP-Datei als Ganzes.
+
+export const copySupported = typeof navigator !== 'undefined' && !!navigator.storage?.getDirectory;
+
+/** Ab dieser Grösse fragt die App vor dem Kopieren nochmals nach. */
+export const COPY_CONFIRM_BYTES = 200 * 1024 * 1024;
+
+/**
+ * Was kopiert würde: Dateien und Grösse.
+ * @returns {Promise<{files: Array<{path: string, handle: FileSystemFileHandle, size: number}>, bytes: number}>}
+ */
+export async function measureAkte(handle) {
+    if (isZip(handle)) {
+        const file = await handle.getFile();
+        return { files: [{ path: handle.name, handle, size: file.size }], bytes: file.size };
+    }
+    const files = [];
+    for (const f of await listFiles(handle)) {
+        if (!/\.pdf$/i.test(f.path)) continue;
+        files.push({ ...f, size: (await f.handle.getFile()).size });
+    }
+    return { files, bytes: files.reduce((n, f) => n + f.size, 0) };
+}
+
+/** Freier Platz für den App-Speicher (Schätzung des Browsers), oder null. */
+export async function freeStorage() {
+    const est = await navigator.storage?.estimate?.().catch(() => null);
+    return est?.quota ? est.quota - (est.usage ?? 0) : null;
+}
+
+async function copyRoot(create = true) {
+    const root = await navigator.storage.getDirectory();
+    return root.getDirectoryHandle('akten', { create });
+}
+
+async function copyToStorage(id, handle, files, { onProgress, signal } = {}) {
+    // Darum bitten, dass der Browser die Kopie nicht bei Platzmangel von sich aus löscht
+    await navigator.storage.persist?.().catch(() => false);
+    const target = await (await copyRoot()).getDirectoryHandle(id, { create: true });
+    const total = files.reduce((n, f) => n + f.size, 0);
+    let done = 0;
+    try {
+        for (const [i, f] of files.entries()) {
+            if (signal?.aborted) throw new DOMException('Abgebrochen', 'AbortError');
+            const parts = f.path.split('/');
+            let dir = target;
+            for (const part of parts.slice(0, -1)) dir = await dir.getDirectoryHandle(part, { create: true });
+            const out = await dir.getFileHandle(parts.at(-1), { create: true });
+            const writable = await out.createWritable();
+            // Fortschritt laufend (eine grosse ZIP-Datei ist nur eine Datei), etwa alle 2 MB
+            const report = (bytes, count) => onProgress?.({ files: count, totalFiles: files.length, bytes, totalBytes: total, path: f.path });
+            let shown = done;
+            let current = done;
+            const counter = new TransformStream({
+                transform(chunk, controller) {
+                    current += chunk.byteLength;
+                    if (current - shown > 2 * 1024 * 1024) report(shown = current, i);
+                    controller.enqueue(chunk);
+                },
+            });
+            await (await f.handle.getFile()).stream().pipeThrough(counter).pipeTo(writable, { signal });
+            done += f.size;
+            report(done, i + 1);
+        }
+    } catch (err) {
+        await deleteCopy(id).catch(() => {});
+        throw err;
+    }
+    return isZip(handle) ? target.getFileHandle(handle.name) : target;
+}
+
+async function deleteCopy(id) {
+    await (await copyRoot(false)).removeEntry(id, { recursive: true });
 }
 
 // --- Beispielakte ----------------------------------------------------------------------------

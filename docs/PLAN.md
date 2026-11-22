@@ -104,6 +104,15 @@ weitere Klicks zur nächsten Fundstelle; Klick auf den Beleg öffnet die Aktense
 zeigt unter jedem Beleg jede Fundstelle mit wenigen Wörtern davor und danach (doppelt zitiert =
 zwei Zeilen; anklickbar). Die App nutzt die ganze Fensterbreite.
 
+**Kopie im App-Speicher** (0.7.0, Option beim Verknüpfen, nicht voreingestellt und nicht gemerkt):
+für Akten auf Netzlaufwerken. Die PDF eines Ordners (mit Unterordnern) bzw. die ZIP-Datei werden ins
+Origin Private File System kopiert (`navigator.storage.persist()` erbeten); die Akte zeigt danach auf
+die Kopie, braucht weder Laufwerk noch Erlaubnis und läuft samt App-Start vollständig offline. Über
+200 MB fragt die App nach (Grösse, freier Platz; «Nur verknüpfen» als Ausweg), bei zu wenig Platz
+bietet sie nur das Verknüpfen an. Fortschritt laufend (auch innerhalb einer grossen ZIP-Datei),
+Abbrechen löscht die halbe Kopie. «Entfernen» löscht die Kopie erst nach einem zweiten Klick. Offen:
+Kopie aus dem Original erneuern (heute: entfernen und neu kopieren).
+
 **Aufzählungen** (0.6.0): «Reg. 4 Bel. 56, Bel. 67, Bel. 70», «Reg. 4 Bel. 56, 67, 70», «R4B56, 67»,
 «pag. 3.1.4, .5, .7» und «pag. 3.1.4, 5 und 7» – jede Nummer ist eine eigene Stelle (kurze Nummern
 ersetzen die letzte Stufe der vorangehenden vollen). Eine blosse Zahl zählt nur vor Komma, «und»,
