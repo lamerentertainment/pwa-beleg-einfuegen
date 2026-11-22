@@ -157,8 +157,12 @@ für mehrere Zusatzdienste. Braucht dann `script-src 'wasm-unsafe-eval'` und die
 2. **«Belegstelle kopieren» im Viewer**: beim Schreiben im PDF blättern, ein Klick legt «pag. 10.1.9»
    in die Zwischenablage. Die umgekehrte Richtung, beim Verfassen wohl der grösste Zeitgewinn
    (Etappe 6).
-3. **Gesetzesartikel und Entscheide erkennen**: `src/process/citations.js` aus pwa-pdf-einfuegen
-   übernehmen; BGE/Geschäftsnummern → bger.li, Artikel → Fedlex, erst auf Klick in neuem Tab.
+3. ✅ **Gesetzesartikel und Entscheide erkennen** (0.8.0): `src/zitate/citations.js` aus
+   pwa-pdf-einfuegen (ecd42d0) samt Tests, ergänzt um `findCitationHits` (Stellen im Text). Im
+   Dokument gepunktet unterstrichen (Artikel bis und mit Erlass, «Art. 19 Abs. 1 lit. c BetmG»),
+   Seitenleiste «Fundstellen» (eingeklappt) mit Anzahl und Sprung; BGE/Geschäftsnummern → bger.li,
+   Artikel → Fedlex-Suche, erst auf Klick in neuem Tab (nur die Fundstelle wird übertragen).
+   Überlappt eine Fundstelle eine Belegstelle, gilt die Belegstelle.
 4. **Gesetzestexte ohne Internet**: ausgewählte Erlasse (StGB, StPO, JStPO, BetmG, SVG, AIG, ggf.
    OR/ZGB) beim Bauen der App aus Fedlex als JSON einbauen, mit Stand-Datum; Klick auf «Art. 47 StGB»
    zeigt den Wortlaut im Seitenpanel. BGE bleiben externe Links.

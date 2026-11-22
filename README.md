@@ -55,7 +55,8 @@ Aktenschema, wird es in beiden Apps bewusst nachgeführt.
 
 | Datei | Herkunft |
 |---|---|
-| `src/akten/actPagination.js`, `belegstelle.js`, `zipReader.js` + Tests | iusable_anonymization `src/utils/` (36e93a6), unverändert |
+| `src/akten/actPagination.js`, `belegstelle.js`, `zipReader.js` + Tests | iusable_anonymization `src/utils/` (36e93a6); `belegstelle.js` um Aufzählungen erweitert |
+| `src/zitate/citations.js` + Tests | pwa-pdf-einfuegen `src/process/citations.js` (ecd42d0), ergänzt um `findCitationHits` |
 | `src/akten/aktenStore.js`, `belegViewer.js`, `src/components/BelegViewer.vue` | iusable_anonymization `aktenOrdner.js`, `belegViewer.js`, `BelegViewer.vue`, umgebaut auf mehrere Akten mit Kurznamen |
 | `public/sw.js`, `public/sw-policy.js`, `src/net/connection.js`, `ModeSwitch.vue`, `VerbindungView.vue`, `vite.config.js` | pwa-pdf-einfuegen, ohne Modelle und ohne «cross-origin isolation» |
 

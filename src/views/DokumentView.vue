@@ -8,6 +8,7 @@ import { showBeleg } from '../akten/belegViewer.js';
 import { closeDokument, dokument, openBeispiel, openClipboard, openDocx } from '../docx/dokument.js';
 import { findStellen, kontext, segment, stellenStatus } from '../docx/belege.js';
 import { eintragLabel, findEintrag } from '../akten/aktenverzeichnis.js';
+import { findCitationHits } from '../zitate/citations.js';
 
 const emit = defineEmits(['navigate']);
 const fileInput = ref(null);
@@ -20,17 +21,40 @@ const pasteZone = ref(null);
 const doc = computed(() => dokument.doc);
 const akte = computed(() => activeAkte());
 
-// Belegstellen je Absatz (auch in Fussnoten und Tabellen)
+// Belegstellen je Absatz (auch in Fussnoten und Tabellen), dazu Fundstellen (Bundesgerichtsentscheide,
+// Gesetzesartikel; wie in pwa-pdf-einfuegen). Eine Fundstelle hat `url` statt `beleg`; wo sie eine
+// Belegstelle überlappen würde, gilt die Belegstelle.
 const marks = computed(() => {
     const out = {};
     for (const p of doc.value?.paragraphs ?? []) {
-        const hits = findStellen(p.text);
+        const belege = findStellen(p.text);
+        const zitate = findCitationHits(p.text).filter(z => !belege.some(b => z.start < b.end && b.start < z.end));
+        const hits = [...belege, ...zitate].sort((a, b) => a.start - b.start);
         if (hits.length) out[p.id] = { hits, groups: segment(p, hits) };
     }
     return out;
 });
 
-const status = hit => stellenStatus(akte.value?.index ?? null, hit.beleg);
+const status = hit => (hit.beleg ? stellenStatus(akte.value?.index ?? null, hit.beleg) : 'zitat');
+
+// Fundstellen im ganzen Dokument, je einmal mit Anzahl, in der Reihenfolge des Textes
+const fundstellen = computed(() => {
+    const byLabel = new Map();
+    for (const [id, { hits }] of Object.entries(marks.value)) {
+        hits.forEach((hit, i) => {
+            if (!hit.url) return;
+            const entry = byLabel.get(hit.label) ?? { ...hit, keys: [] };
+            entry.keys.push(`${id}:${i}`);
+            byLabel.set(hit.label, entry);
+        });
+    }
+    const all = [...byLabel.values()];
+    return [
+        { title: 'Bundesgerichtsentscheide', site: 'bger.li', items: all.filter(z => z.kind !== 'artikel') },
+        { title: 'Gesetzesartikel', site: 'fedlex.admin.ch', items: all.filter(z => z.kind === 'artikel') },
+    ].filter(g => g.items.length);
+});
+const fundstellenCount = computed(() => fundstellen.value.reduce((n, g) => n + g.items.length, 0));
 
 // Beschreibung aus dem Aktenverzeichnis der Akte (Tooltip über der Stelle)
 function describe(hit) {
@@ -45,6 +69,7 @@ const belegliste = computed(() => {
     const byLabel = new Map();
     for (const [id, { hits }] of Object.entries(marks.value)) {
         hits.forEach((hit, i) => {
+            if (!hit.beleg) return;
             const entry = byLabel.get(hit.beleg.label) ?? { beleg: hit.beleg, stellen: [] };
             entry.stellen.push({ key: `${id}:${i}`, note: Boolean(paras.get(id)?.note), ...kontext(paras.get(id)?.text ?? '', hit) });
             byLabel.set(hit.beleg.label, entry);
@@ -90,7 +115,7 @@ async function gotoStelle(key) {
 }
 
 const counts = computed(() => {
-    const all = Object.values(marks.value).flatMap(m => m.hits);
+    const all = Object.values(marks.value).flatMap(m => m.hits).filter(h => h.beleg);
     return { total: all.length, fehlt: all.filter(h => status(h) === 'fehlt').length };
 });
 
@@ -98,7 +123,7 @@ const counts = computed(() => {
 // Ein Absatz zählt auch, wenn erst seine Fussnote eine Belegstelle enthält.
 function hasStelle(block) {
     if (block.type === 'table') return block.rows.some(r => r.cells.some(c => c.blocks.some(hasStelle)));
-    if (marks.value[block.id]) return true;
+    if (marks.value[block.id]?.hits.some(h => h.beleg)) return true;
     return block.runs.some(r => r.ref && doc.value.notes.get(r.ref.key)?.blocks.some(hasStelle));
 }
 
@@ -358,6 +383,24 @@ onUnmounted(() => listen(false));
               </div>
             </div>
           </div>
+        </section>
+        <section v-if="fundstellen.length" class="card bg-base-100 shadow-sm">
+          <details class="card-body gap-1 p-4 text-sm">
+            <summary class="mb-1 cursor-pointer select-none font-semibold">Fundstellen <span class="font-normal opacity-60">({{ fundstellenCount }})</span></summary>
+            <p class="mb-1 text-xs opacity-70">
+              Automatisch erkannt, auch im Text unterstrichen. Ein Klick öffnet die Fundstelle im Internet (neuer Tab);
+              übertragen wird nur sie, nicht der Text.
+            </p>
+            <div v-for="group in fundstellen" :key="group.title" class="mb-2">
+              <div class="text-xs font-medium opacity-70">{{ group.title }} <span class="font-normal">({{ group.site }})</span></div>
+              <div v-for="z in group.items" :key="z.label" class="flex items-center gap-2">
+                <a class="zitat truncate" :href="z.url" target="_blank" rel="noopener noreferrer" :title="`${z.label} – öffnet ${group.site} (neuer Tab)`">{{ z.label }}</a>
+                <button class="ml-auto text-xs opacity-60 hover:underline" title="Stelle im Text zeigen" @click="gotoStelle(z.keys[0])">
+                  {{ z.keys.length > 1 ? `${z.keys.length}×` : '↧' }}
+                </button>
+              </div>
+            </div>
+          </details>
         </section>
       </aside>
 

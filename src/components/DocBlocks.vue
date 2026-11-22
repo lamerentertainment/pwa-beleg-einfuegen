@@ -67,7 +67,21 @@ const hitOf = (p, i) => props.marks[p.id].hits[i];
       <span v-if="block.number" class="doc-number">{{ block.number }}</span>
       <template v-for="(group, g) in groupsOf(block)" :key="g">
         <a
-          v-if="group.hit !== null"
+          v-if="group.hit !== null && hitOf(block, group.hit).url"
+          :href="hitOf(block, group.hit).url"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="zitat"
+          :data-stelle="`${block.id}:${group.hit}`"
+          :title="`${hitOf(block, group.hit).label} – öffnet ${hitOf(block, group.hit).kind === 'artikel' ? 'Fedlex' : 'bger.li'} im Internet (neuer Tab)`"
+        ><component
+          :is="vaTag(piece.run.fmt)"
+          v-for="(piece, k) in group.pieces"
+          :key="k"
+          :style="runStyle(piece.run.fmt)"
+        >{{ piece.text }}</component></a>
+        <a
+          v-else-if="group.hit !== null"
           href="#"
           class="beleg"
           :class="`beleg-${status(hitOf(block, group.hit))}`"
