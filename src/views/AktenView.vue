@@ -144,6 +144,11 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
           erhält nur Lesezugriff. Die PDF werden an ihrem Namen erkannt, z. B. <code>pag_10_1_1-12.pdf</code>,
           <code>R2B200ff.pdf</code>, <code>R4.pdf</code>. Der Kurzname der Akte steht in Links auf eine Belegstelle.
         </p>
+        <p class="text-xs opacity-70">
+          Zur Rückfrage des Browsers («Dateien hochladen?», «Dateien ansehen?»): Den Wortlaut legt der Browser fest,
+          die App kann ihn nicht ändern. Sie verlangt nur Lesezugriff; hochgeladen oder verändert wird nichts, und im
+          Modus «Lokal» lässt der Torwächter ohnehin keine Verbindung ins Internet zu.
+        </p>
         <p v-if="addError" class="text-sm text-error">{{ addError }}</p>
 
         <p v-if="akten.loaded && !akten.list.length && akten.supported" class="text-sm opacity-60">
