@@ -34,8 +34,9 @@ Deploy-Workflow, Tests. Manifest mit `launch_handler: focus-existing`, damit Lin
 App-Fenster landen.
 
 Hosting: zweite Website `pwa-beleg-einfuegen` im bestehenden Firebase-Projekt `pwa-pdf-einfuegen`
-(kein neues Projekt nötig). Offen: Website anlegen, Secret, Variable `FIREBASE_DEPLOY`, DNS für
-beleg.einfuegen.ch (README «Veröffentlichen»).
+(kein neues Projekt nötig). Website, Secret und Variable `FIREBASE_DEPLOY` eingerichtet, live auf
+https://pwa-beleg-einfuegen.web.app. Offen: Domain beleg.einfuegen.ch in der Firebase-Konsole und DNS
+(README «Veröffentlichen»).
 
 ### Etappe 1 – Akten verknüpfen, Belegstelle nachschlagen ✅ (0.1.0)
 
@@ -179,7 +180,7 @@ für mehrere Zusatzdienste. Braucht dann `script-src 'wasm-unsafe-eval'` und die
    (Etappe 6).
 3. ✅ **Gesetzesartikel und Entscheide erkennen** (0.8.0): `src/zitate/citations.js` aus
    pwa-pdf-einfuegen (ecd42d0) samt Tests, ergänzt um `findCitationHits` (Stellen im Text). Im
-   Dokument gepunktet unterstrichen (Artikel bis und mit Erlass, «Art. 19 Abs. 1 lit. c BetmG»),
+   Dokument farbig hinterlegt (0.10.1: Urteile violett, Artikel türkis; Artikel bis und mit Erlass, «Art. 19 Abs. 1 lit. c BetmG»),
    Seitenleiste «Urteile» und «Gesetzesartikel» (0.10.0, je eingeklappt, mit Anzahl, Sprung, Vorschau und
    «Im Text hervorheben», standardmässig an; aus = schlichter Text, Sprung geht weiter); BGE/Geschäftsnummern → bger.li,
    Artikel → Fedlex-Suche, erst auf Klick in neuem Tab (nur die Fundstelle wird übertragen).
