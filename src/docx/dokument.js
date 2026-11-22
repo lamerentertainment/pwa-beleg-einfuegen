@@ -1,13 +1,14 @@
-// Das geöffnete Dokument: eine Word-Datei oder eingefügter Text. Es lebt nur im Arbeitsspeicher.
+// Das geöffnete Dokument: eine Word- oder PDF-Datei oder eingefügter Text. Es lebt nur im Arbeitsspeicher.
 
 import { markRaw, reactive } from 'vue';
 import { readDocx, textDocument } from './readDocx.js';
 import { readHtml } from './readHtml.js';
+import { readPdf } from './readPdf.js';
 
 export const dokument = reactive({
     /** Dateiname oder «Eingefügter Text» */
     name: '',
-    /** 'docx' | 'html' | 'text' */
+    /** 'docx' | 'pdf' | 'html' | 'text' */
     source: null,
     /** Modell aus readDocx.js (nicht reaktiv: gross und unveränderlich) */
     doc: null,
@@ -38,6 +39,36 @@ export async function openDocx(file, name = file.name) {
     } finally {
         if (call === current) dokument.loading = false;
     }
+}
+
+/** Öffnet eine PDF-Datei (nur ihre Textebene; gescannte PDF ohne Text werden gemeldet). */
+export async function openPdf(file, name = file.name) {
+    const call = ++current;
+    Object.assign(dokument, { loading: true, loadingText: 'PDF wird gelesen …', error: '' });
+    try {
+        const doc = await readPdf(file, (page, pages) => {
+            if (call === current && pages > 3) dokument.loadingText = `PDF wird gelesen … Seite ${page} von ${pages}`;
+        });
+        if (call !== current) return;
+        Object.assign(dokument, { name, source: 'pdf', doc: markRaw(doc) });
+    } catch (err) {
+        if (call !== current) return;
+        dokument.error = err.name === 'DocxError' ? err.message : `Die PDF konnte nicht gelesen werden: ${err.message}`;
+        console.warn('[dokument]', err);
+    } finally {
+        if (call === current) dokument.loading = false;
+    }
+}
+
+export const isPdf = file => file?.type === 'application/pdf' || /\.pdf$/i.test(file?.name ?? '');
+export const isDocx = file => /\.docx$/i.test(file?.name ?? '') || file?.type === 'application/vnd.openxmlformats-officedocument.wordprocessingml.document';
+
+/** Öffnet eine abgelegte oder gewählte Datei (.docx oder .pdf). */
+export function openFile(file) {
+    if (isPdf(file)) return openPdf(file);
+    if (isDocx(file)) return openDocx(file);
+    dokument.error = `«${file.name}» lässt sich nicht öffnen: nur Word-Dateien (.docx) und PDF.`;
+    return Promise.resolve();
 }
 
 /** Zeigt eingefügten Text (Ctrl+V) als Dokument. */

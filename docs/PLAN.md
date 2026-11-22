@@ -106,6 +106,14 @@ weitere Klicks zur nächsten Fundstelle; Klick auf den Beleg öffnet die Aktense
 zeigt unter jedem Beleg jede Fundstelle mit wenigen Wörtern davor und danach (doppelt zitiert =
 zwei Zeilen; anklickbar). Die App nutzt die ganze Fensterbreite.
 
+**PDF öffnen** (0.12.0, [`readPdf.js`](../src/docx/readPdf.js)): wählen, hineinziehen oder als Datei
+einfügen; gelesen wird die Textebene (pdf.js, kein OCR – gescannte PDF werden gemeldet). Zeilen aus
+den Textstücken (kleine hochgestellte Zeichen wie Fussnotenzeichen zur richtigen Zeile), Absätze aus
+grösseren Zeilenabständen, Worttrennung am Zeilenende zusammengefügt, «Seite N»-Vermerke. Überschriften:
+grössere Schrift oder einzeln stehende Zeile mit Gliederungsnummer («II.», «1.», «2.3») ohne
+Schlusszeichen (kein Datum). Farben und Fussnoten fehlen (Hinweis über dem Text). Das Beispiel als PDF
+(LibreOffice) ergibt dieselben 23 Belegstellen und 5 Überschriften wie die .docx.
+
 **Laufwerke an/gesperrt** (0.11.0, Knopf oben neben «Lokal», standardmässig an, gemerkt): «Lokal» heisst
 kein Internet; Ordner/ZIP auf diesem Rechner und auf Netzlaufwerken im Intranet liest der Browser über
 das Betriebssystem (der Torwächter sieht das nicht). Gesperrt: keine verknüpfte Akte wird gelesen

@@ -1,12 +1,12 @@
 <script setup>
-// Word-Datei oder eingefügten Text lesen, Belegstellen anklicken (Etappen 2–4).
+// Word- oder PDF-Datei oder eingefügten Text lesen, Belegstellen anklicken (Etappen 2–4).
 import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { ClipboardDocumentIcon, DocumentTextIcon, XMarkIcon } from '@heroicons/vue/24/outline';
 import DocBlocks from '../components/DocBlocks.vue';
 import TocTree from '../components/TocTree.vue';
 import { activeAkte, addBeispielAkte, akten, laufwerkGesperrt, setActive } from '../akten/aktenStore.js';
 import { showBeleg } from '../akten/belegViewer.js';
-import { closeDokument, dokument, hasClipboardText, openBeispiel, openClipboard, openDocx } from '../docx/dokument.js';
+import { closeDokument, dokument, hasClipboardText, isDocx, isPdf, openBeispiel, openClipboard, openFile } from '../docx/dokument.js';
 import { findStellen, kontext, segment, stellenStatus } from '../docx/belege.js';
 import { eintragLabel, findEintrag } from '../akten/aktenverzeichnis.js';
 import { findCitationHits } from '../zitate/citations.js';
@@ -262,14 +262,14 @@ function pickFile() {
 
 function onFile(event) {
     const file = event.target.files?.[0];
-    if (file) openDocx(file);
+    if (file) openFile(file);
 }
 
 function onDrop(event) {
     dragging.value = false;
     const file = [...(event.dataTransfer?.files ?? [])][0];
     if (file) {
-        openDocx(file);
+        openFile(file);
         return;
     }
     openClipboard({ html: event.dataTransfer?.getData('text/html'), text: event.dataTransfer?.getData('text/plain') });
@@ -284,10 +284,10 @@ async function beispiel() {
 function onPaste(event) {
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(event.target?.tagName) || event.target?.isContentEditable) return;
     const data = event.clipboardData;
-    const file = [...(data?.files ?? [])].find(f => /\.docx$/i.test(f.name));
+    const file = [...(data?.files ?? [])].find(f => isDocx(f) || isPdf(f));
     if (file) {
         event.preventDefault();
-        openDocx(file);
+        openFile(file);
         return;
     }
     // Daten jetzt lesen (nach dem Ereignis ist die Zwischenablage nicht mehr zugänglich), dann rechnen
@@ -345,7 +345,7 @@ onUnmounted(() => listen(false));
     @dragleave.self="dragging = false"
     @drop.prevent="onDrop"
   >
-    <input ref="fileInput" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="hidden" @change="onFile" />
+    <input ref="fileInput" type="file" accept=".docx,.pdf,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="hidden" @change="onFile" />
 
     <div v-if="dragging" class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-box border-4 border-dashed border-primary bg-base-100/80 text-lg font-semibold">
       Hier ablegen
@@ -380,13 +380,15 @@ onUnmounted(() => listen(false));
 
       <div class="flex flex-wrap items-center gap-2 text-sm">
         <button class="btn btn-ghost btn-sm" @click="beispiel">Mit Beispiel ausprobieren</button>
-        <button class="btn btn-ghost btn-sm" @click="pickFile"><DocumentTextIcon class="size-4" /> Word-Datei öffnen</button>
+        <button class="btn btn-ghost btn-sm" @click="pickFile"><DocumentTextIcon class="size-4" /> Word- oder PDF-Datei öffnen</button>
       </div>
       <p class="text-sm opacity-70">
         Farben, Nummern, Tabellen und Fussnoten bleiben beim Einfügen aus Word erhalten. Belegstellen wie
         «pag. 10.1.7 f.», «act. 3.1.4 ff.» oder «Reg. 4 Bel. 5 Ziff. 8» werden markiert; ein Klick zeigt die
         Aktenseite rechts daneben. Der Text bleibt in diesem Browser und wird beim Schliessen vergessen.
-        Das Beispiel ist ein erfundenes Zirkulationsblatt mit passender Beispielakte.
+        Word- und PDF-Dateien lassen sich auch hierher ziehen; aus einer PDF wird nur der Text gelesen (ohne Farben und
+        Fussnoten, gescannte PDF ohne Texterkennung gehen nicht). Das Beispiel ist ein erfundenes Zirkulationsblatt mit
+        passender Beispielakte.
       </p>
     </section>
 
@@ -434,7 +436,7 @@ onUnmounted(() => listen(false));
             </div>
             <div class="flex flex-wrap gap-1">
               <button class="btn btn-ghost btn-xs" title="Oder Ctrl+V" @click="pasteButton"><ClipboardDocumentIcon class="size-4" /> Neu einfügen</button>
-              <button class="btn btn-ghost btn-xs" @click="pickFile">Word-Datei</button>
+              <button class="btn btn-ghost btn-xs" title="Word-Datei (.docx) oder PDF öffnen" @click="pickFile">Datei öffnen</button>
             </div>
             <p v-if="dokument.error" class="text-xs text-error">{{ dokument.error }}</p>
           </div>

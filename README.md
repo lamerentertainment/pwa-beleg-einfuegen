@@ -12,7 +12,7 @@ Das Repository ist privat. Den Fahrplan beschreibt [`docs/PLAN.md`](docs/PLAN.md
 ## Was die App heute kann (Etappen 0–4, Grundfunktionen)
 
 - **Dokument lesen**: Zirkulationsblatt in Word kopieren und mit **Ctrl+V** einfügen (Hauptweg);
-  eine .docx öffnen oder hineinziehen geht auch. Die Leseansicht zeigt die Schriftfarben der verschiedenen Personen,
+  eine .docx oder PDF öffnen oder hineinziehen geht auch (PDF: nur die Textebene, ohne Farben). Die Leseansicht zeigt die Schriftfarben der verschiedenen Personen,
   Nummerierung, Tabellen und Fussnoten ([`src/docx/`](src/docx)). Belegstellen in Klammern werden
   markiert (blau = in der Akte, rot = fehlt) und öffnen per Klick die Aktenseite; «Ausschnitte» zeigt
   nur die Absätze mit Belegstellen. **Mit Beispiel ausprobieren** lädt ein erfundenes
