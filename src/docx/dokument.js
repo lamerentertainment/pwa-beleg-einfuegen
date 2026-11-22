@@ -2,11 +2,12 @@
 
 import { markRaw, reactive } from 'vue';
 import { readDocx, textDocument } from './readDocx.js';
+import { readHtml } from './readHtml.js';
 
 export const dokument = reactive({
     /** Dateiname oder «Eingefügter Text» */
     name: '',
-    /** 'docx' | 'text' */
+    /** 'docx' | 'html' | 'text' */
     source: null,
     /** Modell aus readDocx.js (nicht reaktiv: gross und unveränderlich) */
     doc: null,
@@ -39,6 +40,30 @@ export function openText(text) {
     const doc = textDocument(text);
     if (!doc.paragraphs.length) return;
     Object.assign(dokument, { name: 'Eingefügter Text', source: 'text', doc: markRaw(doc), loading: false, error: '' });
+}
+
+/**
+ * Zeigt den Inhalt der Zwischenablage (Ctrl+V, Ziehen, Knopf). Aus Word kommt HTML mit Farben,
+ * Nummern und Fussnoten; ohne brauchbares HTML gilt der reine Text.
+ * @param {{html?: string, text?: string}} data
+ * @returns {boolean} ob etwas angezeigt wird
+ */
+export function openClipboard({ html = '', text = '' }) {
+    if (html.trim()) {
+        try {
+            const doc = readHtml(html);
+            if (doc.paragraphs.some(p => p.text.trim())) {
+                current++;
+                Object.assign(dokument, { name: 'Eingefügter Text', source: 'html', doc: markRaw(doc), loading: false, error: '' });
+                return true;
+            }
+        } catch (err) {
+            console.warn('[dokument] HTML aus der Zwischenablage', err);
+        }
+    }
+    if (!text.trim()) return false;
+    openText(text);
+    return true;
 }
 
 /** Lädt das mitgelieferte Beispiel-Zirkulationsblatt. */

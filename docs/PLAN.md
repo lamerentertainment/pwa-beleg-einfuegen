@@ -1,6 +1,6 @@
 # Plan: Beleg einfügen
 
-Stand 21.11.2026 (0.2.0). Lebendes Dokument: Jede Etappe wird beim Abschluss hier nachgeführt.
+Stand 22.11.2026 (0.3.0). Lebendes Dokument: Jede Etappe wird beim Abschluss hier nachgeführt.
 
 ## Ziel
 
@@ -23,6 +23,7 @@ ohne Internet.
 | Technik | Vite, Vue 3, Tailwind/daisyUI, Vitest, Firebase Hosting, GitHub Actions – wie pwa-pdf-einfuegen |
 | Netz | `connect-src 'self'`, Torwächter ohne fremde Ziele; externe Links (bger.li, Fedlex) öffnen sich erst auf Klick in einem neuen Tab |
 | Browser | Chrome/Edge (File System Access API); Zielumgebung Windows mit Edge |
+| Zwischenablage zuerst | Hauptweg ist **Ctrl+V** (Word-HTML mit Farben, Nummern, Fussnoten), die Datei ist Nebenweg. Für Etappe 5 heisst das: Links lassen sich nur in eine geöffnete .docx einbauen; beim Einfügen bleibt nur «Kopieren mit Links» (HTML zurück in die Zwischenablage). |
 
 ## Etappen
 
@@ -64,14 +65,20 @@ ihrer eigenen **Schriftfarbe** hinein. Belegstellen stehen **in Klammern im Text
   Original zugeordnet bleiben; Word zerlegt Text oft mitten in einer Belegstelle in mehrere Textstücke.
 - Leseansicht auf hellem «Papier» (auch im dunklen Modus), mit Schriftfarben, Hervorhebungen, Fett,
   Kursiv usw.; Inhaltsverzeichnis aus den Überschriften; Fussnoten als Einblendung und am Ende.
-- Öffnen: Datei wählen, hineinziehen oder **Ctrl+V** (eingefügter Text wird zu Absätzen; Knopf
-  «Text einfügen» liest die Zwischenablage).
+- Öffnen, **Zwischenablage zuerst** (0.3.0): Die Startseite ist ein Einfügefeld (hat gleich den
+  Fokus, Ctrl+V überall auf der Seite) mit dem Knopf «Zwischenablagentext einfügen»; Word-Datei und
+  Beispiel sind Nebenwege. Aus Word kommt HTML in die Zwischenablage; [`readHtml.js`](../src/docx/readHtml.js)
+  macht daraus dasselbe Modell wie bei .docx: Schriftfarben und Hervorhebungen (Inline-Stile),
+  Überschriften mit Nummer (`mso-list:Ignore`), Listen, Tabellen, Fussnoten (`#_ftn1`, auch Google
+  Docs `#ftnt1` und LibreOffice `#sdfootnote1sym`; Chrome macht daraus ganze Adressen, gezählt wird
+  nur der Teil nach `#`). Ohne brauchbares HTML gilt der reine Text.
 - **Mitgelieferte Beispiele** ([`scripts/beispiele/build.mjs`](../scripts/beispiele/build.mjs)): ein
   erfundenes Zirkulationsblatt mit Word-typischen Eigenheiten und die passende Beispielakte (PDF). Sie
   liegen im App-Speicher, funktionieren also auch offline («Mit Beispiel ausprobieren», «Beispielakte»).
 - Echte Zirkulationsblätter liegen nicht vor; getestet wird mit erfundenen Beispielen.
 
-Später: beim Einfügen aus Word auch die Farben übernehmen (Zwischenablage `text/html`, bereinigt).
+Noch zu prüfen: echtes Word unter Windows (Edge), v. a. Fussnoten und automatische Nummern; Feldfunktionen
+und Querverweise kommen als Text an.
 
 ### Etappe 3 – Belegstellen im Text ✅ (0.2.0, Grundfunktion)
 

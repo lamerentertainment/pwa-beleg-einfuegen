@@ -5,7 +5,7 @@ import { ClipboardDocumentIcon, DocumentTextIcon, XMarkIcon } from '@heroicons/v
 import DocBlocks from '../components/DocBlocks.vue';
 import { activeAkte, addBeispielAkte, akten, setActive } from '../akten/aktenStore.js';
 import { showBeleg } from '../akten/belegViewer.js';
-import { closeDokument, dokument, openBeispiel, openDocx, openText } from '../docx/dokument.js';
+import { closeDokument, dokument, openBeispiel, openClipboard, openDocx } from '../docx/dokument.js';
 import { findStellen, segment, stellenStatus } from '../docx/belege.js';
 
 const emit = defineEmits(['navigate']);
@@ -14,6 +14,7 @@ const dragging = ref(false);
 const mode = ref('ganz'); // 'ganz' | 'ausschnitte'
 const openNote = ref(null);
 const pasteError = ref('');
+const pasteZone = ref(null);
 
 const doc = computed(() => dokument.doc);
 const akte = computed(() => activeAkte());
@@ -107,31 +108,50 @@ function onDrop(event) {
         openDocx(file);
         return;
     }
-    const text = event.dataTransfer?.getData('text/plain');
-    if (text) openText(text);
+    openClipboard({ html: event.dataTransfer?.getData('text/html'), text: event.dataTransfer?.getData('text/plain') });
 }
 
 async function beispiel() {
     await Promise.all([openBeispiel(), akten.supported ? addBeispielAkte().catch(() => {}) : null]);
 }
 
-// Ctrl+V irgendwo auf der Seite (ausser in Eingabefeldern) zeigt den Text als Dokument
+// Ctrl+V irgendwo auf der Seite (ausser in Eingabefeldern) zeigt den Text als Dokument.
+// Aus Word kommt zusätzlich HTML mit Farben, Nummern und Fussnoten.
 function onPaste(event) {
     if (/^(INPUT|TEXTAREA|SELECT)$/.test(event.target?.tagName) || event.target?.isContentEditable) return;
-    const text = event.clipboardData?.getData('text/plain');
-    if (!text?.trim()) return;
-    event.preventDefault();
-    openText(text);
+    const data = event.clipboardData;
+    const file = [...(data?.files ?? [])].find(f => /\.docx$/i.test(f.name));
+    if (file) {
+        event.preventDefault();
+        openDocx(file);
+        return;
+    }
+    if (openClipboard({ html: data?.getData('text/html'), text: data?.getData('text/plain') })) {
+        event.preventDefault();
+        pasteError.value = '';
+    } else {
+        pasteError.value = 'Die Zwischenablage enthält keinen Text.';
+    }
 }
 
+// Knopf: liest die Zwischenablage über die Clipboard-API (der Browser fragt beim ersten Mal nach)
 async function pasteButton() {
     pasteError.value = '';
     try {
-        const text = await navigator.clipboard.readText();
-        if (text.trim()) openText(text);
-        else pasteError.value = 'Die Zwischenablage enthält keinen Text.';
+        let html = '';
+        let text = '';
+        if (navigator.clipboard.read) {
+            for (const item of await navigator.clipboard.read()) {
+                if (!html && item.types.includes('text/html')) html = await (await item.getType('text/html')).text();
+                if (!text && item.types.includes('text/plain')) text = await (await item.getType('text/plain')).text();
+            }
+        } else {
+            text = await navigator.clipboard.readText();
+        }
+        if (!openClipboard({ html, text })) pasteError.value = 'Die Zwischenablage enthält keinen Text. Zuerst in Word markieren und kopieren (Ctrl+C).';
     } catch {
-        pasteError.value = 'Kein Zugriff auf die Zwischenablage. Ctrl+V (Mac: ⌘+V) geht immer.';
+        pasteError.value = 'Kein Zugriff auf die Zwischenablage. Ins Feld klicken und Ctrl+V drücken geht immer.';
+        pasteZone.value?.focus();
     }
 }
 
@@ -142,7 +162,10 @@ function listen(on) {
     if (on) window.addEventListener('paste', onPaste);
     else window.removeEventListener('paste', onPaste);
 }
-onMounted(() => listen(true));
+onMounted(() => {
+    listen(true);
+    pasteZone.value?.focus({ preventScroll: true });
+});
 onActivated(() => listen(true));
 onDeactivated(() => listen(false));
 onUnmounted(() => listen(false));
@@ -158,29 +181,46 @@ onUnmounted(() => listen(false));
     <input ref="fileInput" type="file" accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document" class="hidden" @change="onFile" />
 
     <div v-if="dragging" class="pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-box border-4 border-dashed border-primary bg-base-100/80 text-lg font-semibold">
-      Word-Datei hier ablegen
+      Hier ablegen
     </div>
 
-    <!-- Noch nichts geöffnet -->
-    <section v-if="!doc && !dokument.loading" class="card bg-base-100 shadow-sm">
-      <div class="card-body items-start gap-4">
-        <h2 class="card-title">Zirkulationsblatt oder anderes Dokument öffnen</h2>
-        <p class="text-sm opacity-80">
-          Belegstellen wie «pag. 10.1.7 f.», «act. 3.1.4 ff.» oder «Reg. 4 Bel. 5 Ziff. 8» werden markiert; ein Klick
-          zeigt die Aktenseite rechts daneben. Das Dokument bleibt in diesem Browser und wird beim Schliessen vergessen.
-        </p>
-        <div class="flex flex-wrap gap-2">
-          <button class="btn btn-primary" @click="pickFile"><DocumentTextIcon class="size-5" /> Word-Datei öffnen</button>
-          <button class="btn" @click="pasteButton"><ClipboardDocumentIcon class="size-5" /> Text einfügen</button>
-          <button class="btn btn-ghost" @click="beispiel">Mit Beispiel ausprobieren</button>
+    <!-- Noch nichts geöffnet: Zwischenablage zuerst -->
+    <section v-if="!doc && !dokument.loading" class="space-y-4">
+      <div
+        ref="pasteZone"
+        tabindex="0"
+        role="button"
+        aria-label="Einfügefeld: hier Ctrl+V drücken oder Text hierher ziehen"
+        class="paste-zone flex cursor-text flex-col items-center gap-4 rounded-box border-2 border-dashed border-base-300 bg-base-100 px-6 py-12 text-center focus:border-primary focus:outline-none"
+        @click="pasteZone.focus()"
+      >
+        <ClipboardDocumentIcon class="size-12 opacity-40" />
+        <div>
+          <p class="text-lg font-semibold">Zirkulationsblatt einfügen</p>
+          <p class="mt-1 text-sm opacity-80">
+            In Word den Text markieren und kopieren (<kbd class="kbd kbd-sm">Ctrl</kbd>+<kbd class="kbd kbd-sm">A</kbd>,
+            <kbd class="kbd kbd-sm">Ctrl</kbd>+<kbd class="kbd kbd-sm">C</kbd>), dann hier
+            <kbd class="kbd kbd-sm">Ctrl</kbd>+<kbd class="kbd kbd-sm">V</kbd>.
+          </p>
+          <p class="paste-ready mt-1 text-xs text-primary">Bereit zum Einfügen</p>
         </div>
-        <p class="text-sm opacity-70">
-          Oder eine .docx-Datei hierher ziehen, oder einen kopierten Absatz mit <kbd class="kbd kbd-sm">Ctrl</kbd>+<kbd class="kbd kbd-sm">V</kbd> einfügen.
-          Das Beispiel ist ein erfundenes Zirkulationsblatt mit passender Beispielakte.
-        </p>
+        <button class="btn btn-primary btn-lg" @click.stop="pasteButton">
+          <ClipboardDocumentIcon class="size-5" /> Zwischenablagentext einfügen
+        </button>
         <p v-if="pasteError" class="text-sm text-warning">{{ pasteError }}</p>
         <p v-if="dokument.error" class="text-sm text-error">{{ dokument.error }}</p>
       </div>
+
+      <div class="flex flex-wrap items-center gap-2 text-sm">
+        <button class="btn btn-ghost btn-sm" @click="beispiel">Mit Beispiel ausprobieren</button>
+        <button class="btn btn-ghost btn-sm" @click="pickFile"><DocumentTextIcon class="size-4" /> Word-Datei öffnen</button>
+      </div>
+      <p class="text-sm opacity-70">
+        Farben, Nummern, Tabellen und Fussnoten bleiben beim Einfügen aus Word erhalten. Belegstellen wie
+        «pag. 10.1.7 f.», «act. 3.1.4 ff.» oder «Reg. 4 Bel. 5 Ziff. 8» werden markiert; ein Klick zeigt die
+        Aktenseite rechts daneben. Der Text bleibt in diesem Browser und wird beim Schliessen vergessen.
+        Das Beispiel ist ein erfundenes Zirkulationsblatt mit passender Beispielakte.
+      </p>
     </section>
 
     <div v-else-if="dokument.loading" class="flex items-center gap-2 p-6 opacity-70">
@@ -220,9 +260,9 @@ onUnmounted(() => listen(false));
               <button class="btn join-item btn-sm flex-1" :class="{ 'btn-active btn-neutral': mode === 'ganz' }" @click="mode = 'ganz'">Ganz</button>
               <button class="btn join-item btn-sm flex-1" :class="{ 'btn-active btn-neutral': mode === 'ausschnitte' }" @click="mode = 'ausschnitte'">Ausschnitte</button>
             </div>
-            <div class="flex gap-1">
-              <button class="btn btn-ghost btn-xs" @click="pickFile">Andere Datei</button>
-              <button class="btn btn-ghost btn-xs" @click="pasteButton">Text einfügen</button>
+            <div class="flex flex-wrap gap-1">
+              <button class="btn btn-ghost btn-xs" title="Oder Ctrl+V" @click="pasteButton"><ClipboardDocumentIcon class="size-4" /> Neu einfügen</button>
+              <button class="btn btn-ghost btn-xs" @click="pickFile">Word-Datei</button>
             </div>
             <p v-if="dokument.error" class="text-xs text-error">{{ dokument.error }}</p>
           </div>

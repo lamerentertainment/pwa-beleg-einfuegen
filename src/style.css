@@ -64,3 +64,7 @@ h3.doc-p, h4.doc-p, h5.doc-p, h6.doc-p { font-size: 1.05em; font-weight: 700; ma
 .beleg-fehlt:hover { background: rgb(220 38 38 / 0.18); }
 .beleg-unbekannt { border-bottom: 2px dashed #6b7280; }
 .beleg-unbekannt:hover { background: rgb(107 114 128 / 0.15); }
+
+/* Einfügefeld: Hinweis nur, solange es den Fokus hat */
+.paste-zone .paste-ready { visibility: hidden; }
+.paste-zone:focus .paste-ready, .paste-zone:focus-within .paste-ready { visibility: visible; }
