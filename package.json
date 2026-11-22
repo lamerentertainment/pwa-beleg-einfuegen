@@ -1,6 +1,6 @@
 {
   "name": "pwa-beleg-einfuegen",
-  "version": "0.12.1",
+  "version": "0.12.2",
   "private": true,
   "description": "Belegstellen nachschlagen – die Aktenseite sofort öffnen, vollständig lokal im Browser.",
   "type": "module",
