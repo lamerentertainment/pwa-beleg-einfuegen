@@ -41,7 +41,7 @@ onMounted(async () => {
 <template>
   <div class="flex min-h-screen flex-col bg-base-200" :style="room">
     <header class="border-b border-base-300 bg-base-100">
-      <div class="mx-auto flex max-w-[1400px] flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
+      <div class="mx-auto flex flex-wrap items-center gap-x-4 gap-y-2 px-4 py-3">
         <div class="flex items-center gap-2">
           <img src="/icon.svg" alt="" class="size-7" />
           <span class="font-semibold">Beleg einfügen</span>
@@ -70,7 +70,7 @@ onMounted(async () => {
       </div>
     </header>
 
-    <div v-if="loadError || (connection.gatekeeper !== 'aktiv' && connection.gatekeeper !== 'start')" class="mx-auto mt-4 w-full max-w-[1400px] space-y-2 px-4">
+    <div v-if="loadError || (connection.gatekeeper !== 'aktiv' && connection.gatekeeper !== 'start')" class="mx-auto mt-4 w-full space-y-2 px-4">
       <div v-if="loadError" role="alert" class="alert alert-error alert-soft text-sm">{{ loadError }}</div>
       <div v-if="connection.gatekeeper === 'entwicklung'" role="alert" class="alert alert-info alert-soft text-sm">
         Entwicklungsserver: Der Torwächter ist nicht aktiv, das Netzwerk wird nicht gesperrt.
@@ -82,12 +82,12 @@ onMounted(async () => {
       </div>
     </div>
 
-    <main class="mx-auto w-full max-w-[1400px] flex-1 px-4 py-6">
+    <main class="mx-auto w-full flex-1 px-4 py-6">
       <KeepAlive><component :is="current" @navigate="active = $event" /></KeepAlive>
     </main>
 
     <footer class="border-t border-base-300 bg-base-100 text-xs opacity-80">
-      <div class="mx-auto flex max-w-[1400px] flex-wrap gap-x-4 gap-y-1 px-4 py-3">
+      <div class="mx-auto flex flex-wrap gap-x-4 gap-y-1 px-4 py-3">
         <span>Version {{ BUILD.version }}</span>
         <span>Build {{ BUILD.id.slice(0, 7) }}<span v-if="BUILD.dirty"> (lokale Änderungen)</span></span>
         <span class="ml-auto">Akten und Dokumente bleiben auf deinem Rechner.</span>

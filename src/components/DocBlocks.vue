@@ -69,6 +69,7 @@ const hitOf = (p, i) => props.marks[p.id].hits[i];
           href="#"
           class="beleg"
           :class="`beleg-${status(hitOf(block, group.hit))}`"
+          :data-stelle="`${block.id}:${group.hit}`"
           :title="`${hitOf(block, group.hit).beleg.label} öffnen`"
           @click.prevent="emit('beleg', hitOf(block, group.hit))"
         ><component

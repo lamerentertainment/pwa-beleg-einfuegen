@@ -68,3 +68,10 @@ h3.doc-p, h4.doc-p, h5.doc-p, h6.doc-p { font-size: 1.05em; font-weight: 700; ma
 /* Einfügefeld: Hinweis nur, solange es den Fokus hat */
 .paste-zone .paste-ready { visibility: hidden; }
 .paste-zone:focus .paste-ready, .paste-zone:focus-within .paste-ready { visibility: visible; }
+
+/* Kurz aufleuchten, wenn man aus der Belegliste zur Stelle springt */
+@keyframes beleg-flash {
+  0%, 50% { background-color: #fde047; box-shadow: 0 0 0 3px #fde047; }
+  100% { box-shadow: 0 0 0 3px transparent; }
+}
+.beleg-flash { animation: beleg-flash 2s ease-out; border-radius: 2px; }

@@ -1,6 +1,6 @@
 <script setup>
 // Word-Datei oder eingefügten Text lesen, Belegstellen anklicken (Etappen 2–4).
-import { computed, onActivated, onDeactivated, onMounted, onUnmounted, ref } from 'vue';
+import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from 'vue';
 import { ClipboardDocumentIcon, DocumentTextIcon, XMarkIcon } from '@heroicons/vue/24/outline';
 import DocBlocks from '../components/DocBlocks.vue';
 import { activeAkte, addBeispielAkte, akten, setActive } from '../akten/aktenStore.js';
@@ -31,19 +31,70 @@ const marks = computed(() => {
 
 const status = hit => stellenStatus(akte.value?.index ?? null, hit.beleg);
 
-// Alle Belegstellen, je Beleg einmal, in Aktenreihenfolge
+// Alle Belegstellen, je Beleg einmal, in Aktenreihenfolge; dazu jede Fundstelle im Text
 const belegliste = computed(() => {
+    const paras = new Map((doc.value?.paragraphs ?? []).map(p => [p.id, p]));
     const byLabel = new Map();
     for (const [id, { hits }] of Object.entries(marks.value)) {
-        for (const hit of hits) {
-            const entry = byLabel.get(hit.beleg.label) ?? { beleg: hit.beleg, count: 0, first: id };
-            entry.count++;
+        hits.forEach((hit, i) => {
+            const entry = byLabel.get(hit.beleg.label) ?? { beleg: hit.beleg, stellen: [] };
+            entry.stellen.push({ key: `${id}:${i}`, note: Boolean(paras.get(id)?.note), ...kontext(paras.get(id)?.text ?? '', hit) });
             byLabel.set(hit.beleg.label, entry);
-        }
+        });
     }
     const key = b => `${b.series.startsWith('reg') ? 1 : 0} ${b.series.replace(/\d+/g, d => d.padStart(5, '0'))} ${String(b.n).padStart(6, '0')}`;
     return [...byLabel.values()].sort((a, b) => key(a.beleg).localeCompare(key(b.beleg)));
 });
+
+// Vorschau: wenige Wörter vor und nach der Stelle
+const KONTEXT_WOERTER = 6;
+function kontext(text, hit) {
+    const flat = s => s.replace(/[\s\u00a0]+/g, ' ');
+    const before = flat(text.slice(0, hit.start)).split(' ');
+    const after = flat(text.slice(hit.end)).split(' ');
+    const vor = before.slice(-KONTEXT_WOERTER - 1).join(' ');
+    const nach = after.slice(0, KONTEXT_WOERTER + 1).join(' ');
+    return {
+        vor: (before.length > KONTEXT_WOERTER + 1 ? '… ' : '') + vor.trimStart(),
+        stelle: flat(text.slice(hit.start, hit.end)),
+        nach: nach.trimEnd() + (after.length > KONTEXT_WOERTER + 1 ? ' …' : ''),
+    };
+}
+
+const vorschau = ref(readPref('dok.vorschau') === '1');
+watch(vorschau, on => writePref('dok.vorschau', on ? '1' : '0'));
+function readPref(key) {
+    try { return localStorage.getItem(key); } catch { return null; }
+}
+function writePref(key, value) {
+    try { localStorage.setItem(key, value); } catch { /* egal */ }
+}
+
+// Klick auf die Zeile: zur nächsten Fundstelle springen (beim nächsten Klick zur übernächsten)
+const cursor = new Map();
+function nextStelle(entry) {
+    const i = cursor.get(entry.beleg.label) ?? 0;
+    cursor.set(entry.beleg.label, (i + 1) % entry.stellen.length);
+    gotoStelle(entry.stellen[i].key);
+}
+
+let flashTimer = null;
+async function gotoStelle(key) {
+    const find = () => document.querySelector(`article [data-stelle="${key}"]`);
+    let el = find();
+    if (!el && mode.value !== 'ganz') {
+        mode.value = 'ganz';
+        await nextTick();
+        el = find();
+    }
+    if (!el) return;
+    el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    document.querySelectorAll('.beleg-flash').forEach(e => e.classList.remove('beleg-flash'));
+    void el.offsetWidth; // Animation neu starten
+    el.classList.add('beleg-flash');
+    clearTimeout(flashTimer);
+    flashTimer = setTimeout(() => el.classList.remove('beleg-flash'), 2200);
+}
 
 const counts = computed(() => {
     const all = Object.values(marks.value).flatMap(m => m.hits);
@@ -228,7 +279,7 @@ onUnmounted(() => listen(false));
     </div>
 
     <!-- Dokument -->
-    <div v-else class="grid gap-4 lg:grid-cols-[16rem_minmax(0,1fr)]">
+    <div v-else class="grid gap-4 lg:grid-cols-[16rem_minmax(0,1fr)] xl:grid-cols-[20rem_minmax(0,1fr)]">
       <aside class="space-y-4 lg:sticky lg:top-4 lg:max-h-[calc(100vh-2rem)] lg:self-start lg:overflow-auto">
         <section class="card bg-base-100 shadow-sm">
           <div class="card-body gap-2 p-4 text-sm">
@@ -283,17 +334,35 @@ onUnmounted(() => listen(false));
 
         <section v-if="belegliste.length" class="card bg-base-100 shadow-sm">
           <div class="card-body gap-1 p-4 text-sm">
-            <h3 class="font-semibold">Belege</h3>
-            <div v-for="entry in belegliste" :key="entry.beleg.label" class="flex items-center gap-2">
-              <button
-                class="beleg truncate text-left"
-                :class="`beleg-${stellenStatus(akte?.index ?? null, entry.beleg)}`"
-                @click="showBeleg(akten.activeId, entry.beleg.label)"
-              >{{ entry.beleg.label }}</button>
-              <button v-if="entry.count > 1" class="ml-auto text-xs opacity-60 hover:underline" title="Erste Stelle im Text zeigen" @click="jump(entry.first)">
-                {{ entry.count }}×
-              </button>
-              <button v-else class="ml-auto text-xs opacity-60 hover:underline" title="Stelle im Text zeigen" @click="jump(entry.first)">↧</button>
+            <div class="flex items-center gap-2">
+              <h3 class="flex-1 font-semibold">Belege</h3>
+              <label class="flex cursor-pointer items-center gap-1 text-xs opacity-80" title="Unter jedem Beleg die Textstellen zeigen, an denen er vorkommt">
+                <input v-model="vorschau" type="checkbox" class="toggle toggle-xs" /> Vorschau
+              </label>
+            </div>
+            <div v-for="entry in belegliste" :key="entry.beleg.label">
+              <div
+                class="-mx-1 flex cursor-pointer items-center gap-2 rounded px-1 hover:bg-base-200"
+                :title="entry.stellen.length > 1 ? 'Zur nächsten Stelle im Text springen' : 'Zur Stelle im Text springen'"
+                @click="nextStelle(entry)"
+              >
+                <button
+                  class="beleg truncate text-left"
+                  :class="`beleg-${stellenStatus(akte?.index ?? null, entry.beleg)}`"
+                  title="Aktenseite öffnen"
+                  @click.stop="showBeleg(akten.activeId, entry.beleg.label)"
+                >{{ entry.beleg.label }}</button>
+                <span class="ml-auto text-xs opacity-60">{{ entry.stellen.length > 1 ? `${entry.stellen.length}×` : '↧' }}</span>
+              </div>
+              <div v-if="vorschau" class="mb-1 mt-0.5 space-y-0.5">
+                <button
+                  v-for="s in entry.stellen"
+                  :key="s.key"
+                  class="block w-full rounded px-1 text-left text-xs leading-snug opacity-75 hover:bg-base-200 hover:opacity-100"
+                  title="Zu dieser Stelle springen"
+                  @click="gotoStelle(s.key)"
+                ><span v-if="s.note" class="opacity-60">Fn. </span>{{ s.vor }}<b>{{ s.stelle }}</b>{{ s.nach }}</button>
+              </div>
             </div>
           </div>
         </section>

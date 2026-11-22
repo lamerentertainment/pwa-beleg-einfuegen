@@ -1,6 +1,6 @@
 # Plan: Beleg einfügen
 
-Stand 22.11.2026 (0.3.0). Lebendes Dokument: Jede Etappe wird beim Abschluss hier nachgeführt.
+Stand 22.11.2026 (0.3.1). Lebendes Dokument: Jede Etappe wird beim Abschluss hier nachgeführt.
 
 ## Ziel
 
@@ -99,8 +99,12 @@ vorschlagen; Zustand «Datei hat zu wenige Seiten» schon in der Markierung (bra
 - Umschalter «Ganz | Ausschnitte»: nur Absätze und Tabellen mit Belegstellen (auch über ihre
   Fussnote), je mit Überschriftenpfad («II. Erwägungen › 1. Beweiswürdigung»).
 
-Offen: Absätze davor/danach aufklappen; Filter nach Register/Beleg; Rückwärtssuche «Wo wird
-pag. 10.1.7 zitiert?» (die Belegliste springt bisher zur ersten Stelle).
+Belegliste (0.3.1): Klick auf die Zeile springt zur Stelle im Text und lässt sie kurz aufleuchten,
+weitere Klicks zur nächsten Fundstelle; Klick auf den Beleg öffnet die Aktenseite. Schalter «Vorschau»
+zeigt unter jedem Beleg jede Fundstelle mit wenigen Wörtern davor und danach (doppelt zitiert =
+zwei Zeilen; anklickbar). Die App nutzt die ganze Fensterbreite.
+
+Offen: Absätze davor/danach aufklappen; Filter nach Register/Beleg.
 
 ### Etappe 5 – Neue Word-Fassung mit Links
 
