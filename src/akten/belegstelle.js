@@ -106,16 +106,20 @@ const RANGE = String.raw`(?:\s*[-–]\s*\d+(?:\.\d+)*)?`;
 const SEP = String.raw`\s*(?:,|;|/|und|sowie|bzw\.|resp\.)\s*`;
 const BARE_END = String.raw`(?=\s*(?:[,;:)\]/]|und\b|sowie\b|bzw\.|resp\.|ff?\.|$)|\.(?:\s|$))`;
 const BARE = String.raw`\d+(?:\s*[-–]\s*\d+)?(?![\d.]*\d)${BARE_END}`;
-const REG_LIST = String.raw`(?:${SEP}(?:(?:Bel(?:eg)?\.?|B)\s*\d+(?:\s*[-–]\s*\d+)?|${BARE}))*`;
-const PAG_LIST = String.raw`(?:${SEP}(?:\d+(?:\.\d+)+${RANGE}|\.\d+(?:\s*[-–]\s*\.?\d+)?|${BARE}))*`;
+// Zusätze nach einer Nummer, die eine Aufzählung nicht abbrechen: «ff.», «Ziff. 8», «S. 3», «Z. 12»
+const SUF = String.raw`(?:\s*(?:ff?\.|(?:Ziff|Rz|S|Z|N)\.?\s*\d+(?:\s*[-–]\s*\d+)?(?:\s*ff?\.)?))*`;
+const REG_LIST = String.raw`${SUF}(?:${SEP}(?:(?:Bel(?:eg)?\.?|B)\s*\d+(?:\s*[-–]\s*\d+)?|${BARE})${SUF})*`;
+const PAG_LIST = String.raw`${SUF}(?:${SEP}(?:\d+(?:\.\d+)+${RANGE}|\.\d+(?:\s*[-–]\s*\.?\d+)?|${BARE})${SUF})*`;
 const IN_TEXT_RE = new RegExp(
     String.raw`\b(?:(Reg(?:ister)?\.?\s*\d+\s*,?\s*Bel(?:eg)?\.?\s*\d+|R\d+\s*B\s*\d+)${RANGE}(${REG_LIST})`
     + String.raw`|(?:pag|Bel|act)\.?\s*(${NUM})${RANGE}(${PAG_LIST}))(?![\d.]*\d)`,
     'gi',
 );
-// Items of a list: full number | ".5" | bare "5" (with range)
-const PAG_ITEM_RE = /(\d+(?:\.\d+)+)(?:\s*[-–]\s*\d+(?:\.\d+)*)?|\.(\d+)(?:\s*[-–]\s*\.?\d+)?|(\d+)(?:\s*[-–]\s*\d+)?/g;
-const REG_ITEM_RE = /(?:(?:Bel(?:eg)?\.?|B)\s*)?(\d+)(?:\s*[-–]\s*\d+)?/gi;
+// Items of a list: full number | ".5" | bare "5" (with range); a suffix ("Ziff. 8") is its own
+// token (group 1), so its number is not taken for a Beleg
+const SUF_TOKEN = String.raw`\b((?:Ziff|Rz|S|Z|N)\.?\s*\d+(?:\s*[-–]\s*\d+)?)`;
+const PAG_ITEM_RE = new RegExp(String.raw`${SUF_TOKEN}|(\d+(?:\.\d+)+)(?:\s*[-–]\s*\d+(?:\.\d+)*)?|\.(\d+)(?:\s*[-–]\s*\.?\d+)?|(\d+)(?:\s*[-–]\s*\d+)?`, 'g');
+const REG_ITEM_RE = new RegExp(String.raw`${SUF_TOKEN}|((?:Bel(?:eg)?\.?|B)\s*)?(\d+)(?:\s*[-–]\s*\d+)?`, 'gi');
 const DATE_RE = /^\d{1,2}\.\d{1,2}\.(?:19|20)\d\d$/;
 
 /**
@@ -137,15 +141,33 @@ export function findBelegstellen(text) {
             const start = listStart + item.index;
             if (listBeleg) found.push({ start, end: start + item[0].length, beleg: listBeleg });
         };
+        // After «Ziff. 8», «S. 3» or «Z. 5» a bare number («, 9») continues that (next Ziffer, page, line),
+        // it is no Beleg; with «Bel.» or a full number it is one
+        let afterSuffix = false;
         if (reg) {
             const register = beleg.series.slice(4);
-            for (const item of list.matchAll(REG_ITEM_RE)) add(item, parseBelegstelle(`Reg. ${register} Bel. ${item[1]}`));
+            for (const item of list.matchAll(REG_ITEM_RE)) {
+                const [, suffix, prefix, n] = item;
+                if (suffix) {
+                    afterSuffix = true;
+                    continue;
+                }
+                if (!prefix && afterSuffix) continue;
+                afterSuffix = false;
+                add(item, parseBelegstelle(`Reg. ${register} Bel. ${n}`));
+            }
             continue;
         }
         // Base for ".5" and "5": the last full number of the list
         let base = first.split('.');
         for (const item of list.matchAll(PAG_ITEM_RE)) {
-            const [, full, dotted, bare] = item;
+            const [, suffix, full, dotted, bare] = item;
+            if (suffix) {
+                afterSuffix = true;
+                continue;
+            }
+            if (bare && afterSuffix) continue;
+            afterSuffix = false;
             if (full) {
                 if (DATE_RE.test(full)) continue;
                 base = full.split('.');

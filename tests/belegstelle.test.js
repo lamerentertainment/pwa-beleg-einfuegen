@@ -146,6 +146,17 @@ describe('findBelegstellen: Aufzählungen', () => {
         expect(find('pag. 10.1.3, 10.2.1, .4').map(h => h[0])).toEqual(['pag. 10.1.3', 'pag. 10.2.1', 'pag. 10.2.4']);
     });
 
+    it('Zusätze unterbrechen die Aufzählung nicht: «ff.», «Ziff.», «S.», «Z.»', () => {
+        expect(find('(Reg. 12 Bel. 56 ff., Bel. 94, Bel. 106 ff.)').map(h => h[0])).toEqual(['Reg. 12 Bel. 56', 'Reg. 12 Bel. 94', 'Reg. 12 Bel. 106']);
+        expect(find('(pag. 3.1.4 ff., .7, 10.2.1 S. 3, 10.2.4)').map(h => h[0])).toEqual(['pag. 3.1.4', 'pag. 3.1.7', 'pag. 10.2.1', 'pag. 10.2.4']);
+        expect(find('R4B5 f., 7').map(h => h[0])).toEqual(['Reg. 4 Bel. 5', 'Reg. 4 Bel. 7']);
+    });
+
+    it('nach «Ziff. 8» oder «S. 3» ist eine blosse Zahl kein Beleg', () => {
+        expect(find('(Reg. 4 Bel. 5 Ziff. 8, 9, Bel. 12)').map(h => h[0])).toEqual(['Reg. 4 Bel. 5', 'Reg. 4 Bel. 12']);
+        expect(find('pag. 10.2.1 S. 3, 4').map(h => h[0])).toEqual(['pag. 10.2.1']);
+    });
+
     it('keine falschen Treffer', () => {
         expect(find('pag. 10.1.7, 3 Personen waren dabei').map(h => h[0])).toEqual(['pag. 10.1.7']);
         expect(find('pag. 10.1.7, 12.3.2024').map(h => h[0])).toEqual(['pag. 10.1.7']);

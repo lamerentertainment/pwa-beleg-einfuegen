@@ -126,6 +126,9 @@ Kopie aus dem Original erneuern (heute: entfernen und neu kopieren).
 «pag. 3.1.4, .5, .7» und «pag. 3.1.4, 5 und 7» – jede Nummer ist eine eigene Stelle (kurze Nummern
 ersetzen die letzte Stufe der vorangehenden vollen). Eine blosse Zahl zählt nur vor Komma, «und»,
 Klammer, «f./ff.», Punkt oder Ende («pag. 10.1.7, 3 Personen» bleibt Text).
+Zusätze unterbrechen eine Aufzählung nicht (0.11.3): «Reg. 12 Bel. 56 ff., Bel. 94, Bel. 106 ff.»,
+«pag. 10.2.1 S. 3, 10.2.4»; nach «Ziff. 8», «S. 3», «Z. 5» gilt eine blosse Zahl als Fortsetzung
+davon (nächste Ziffer/Seite/Zeile), nicht als Beleg – mit «Bel.» oder voller Nummer schon.
 
 **Aktenverzeichnis** (0.5.0): Liegt in der Akte eine PDF «Aktenverzeichnis» (am wenigsten tief),
 liest [`aktenverzeichnis.js`](../src/akten/aktenverzeichnis.js) deren Textebene mit pdf.js (kein
