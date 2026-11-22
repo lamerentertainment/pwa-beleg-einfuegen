@@ -13,7 +13,7 @@ export const CSP = [
     "default-src 'self'",
     "script-src 'self'",
     "worker-src 'self'",
-    "connect-src 'self'",
+    "connect-src 'self' https://onlinekommentar.ch https://glossagens.ch",
     "frame-src blob:",
     "img-src 'self' data: blob:",
     "style-src 'self' 'unsafe-inline'",

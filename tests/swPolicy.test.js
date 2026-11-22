@@ -64,6 +64,19 @@ describe('Verbunden-Modus', () => {
         expect(decide(url, 'verbunden').allow).toBe(false);
     });
 
+    it.each([
+        ['https://onlinekommentar.ch/api/commentaries?language=de&page=2', true],
+        ['https://onlinekommentar.ch/api/commentaries', true],
+        ['https://onlinekommentar.ch/api/commentaries/abc', false],
+        ['https://onlinekommentar.ch/de/kommentare/stgb28', false],
+        ['https://glossagens.ch/sitemap.xml', true],
+        ['https://glossagens.ch/kommentar/stgb/art-123/', false],
+        ['https://glossagens.ch.evil.example/sitemap.xml', false],
+    ])('Kommentarverzeichnis %s → %s', (url, allow) => {
+        expect(decide(url, 'verbunden').allow).toBe(allow);
+        expect(decide(url, 'lokal').allow).toBe(false);
+    });
+
     it('lässt die App keine Daten senden', () => {
         expect(decide(`${ORIGIN}/upload`, 'verbunden', 'POST').allow).toBe(false);
         expect(decide(`${ORIGIN}/version.json`, 'verbunden', 'HEAD').allow).toBe(true);

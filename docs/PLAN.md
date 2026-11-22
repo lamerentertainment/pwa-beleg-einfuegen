@@ -165,6 +165,13 @@ für mehrere Zusatzdienste. Braucht dann `script-src 'wasm-unsafe-eval'` und die
    Seitenleiste «Fundstellen» (eingeklappt) mit Anzahl und Sprung; BGE/Geschäftsnummern → bger.li,
    Artikel → Fedlex-Suche, erst auf Klick in neuem Tab (nur die Fundstelle wird übertragen).
    Überlappt eine Fundstelle eine Belegstelle, gilt die Belegstelle.
+3a. ✅ **Kommentare zu den Artikeln** (0.9.0, [`kommentare.js`](../src/zitate/kommentare.js)): auf Wunsch
+   («Kommentare suchen …» unter Fundstellen, mit Erklärung) kurz im Modus «verbunden» die ganzen
+   Verzeichnisse laden: Onlinekommentar `/api/commentaries?language=de` (8 Seiten, CORS *) und
+   Glossagens `sitemap.xml`. Nie einzelne Artikel abfragen → nichts aus dem Dokument verlässt den
+   Rechner; Zuordnung lokal, Verzeichnisse in localStorage, danach offline. Priorität Onlinekommentar,
+   sonst Glossagens; Link unter dem Artikel. Torwächter-Freigabe und `connect-src` nur für genau
+   diese zwei Adressen (Tests). Danach sofort zurück auf «lokal» (ausser es war schon verbunden).
 4. **Gesetzestexte ohne Internet**: ausgewählte Erlasse (StGB, StPO, JStPO, BetmG, SVG, AIG, ggf.
    OR/ZGB) beim Bauen der App aus Fedlex als JSON einbauen, mit Stand-Datum; Klick auf «Art. 47 StGB»
    zeigt den Wortlaut im Seitenpanel. BGE bleiben externe Links.

@@ -121,7 +121,10 @@ export function findCitationHits(text) {
     }
     for (const art of articles) {
         if (!art.law) continue;
-        hits.push({ kind: 'artikel', label: `Art. ${art.number} ${art.law}`, url: lawUrl(art.law, art.number), start: art.start, end: art.lawEnd });
+        hits.push({
+            kind: 'artikel', label: `Art. ${art.number} ${art.law}`, url: lawUrl(art.law, art.number),
+            law: art.law, article: art.number, start: art.start, end: art.lawEnd,
+        });
     }
     return hits.sort((a, b) => a.start - b.start);
 }

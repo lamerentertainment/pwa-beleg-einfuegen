@@ -22,8 +22,8 @@ describe('Content Security Policy', () => {
         expect(header).toBe(`${CSP}; frame-ancestors 'none'`);
     });
 
-    it('erlaubt Verbindungen nur zur eigenen Website', () => {
-        expect(directive('connect-src')).toEqual(["'self'"]);
+    it('erlaubt Verbindungen nur zur eigenen Website und zu den Kommentarverzeichnissen', () => {
+        expect(directive('connect-src')).toEqual(["'self'", 'https://onlinekommentar.ch', 'https://glossagens.ch']);
         expect(directive('default-src')).toEqual(["'self'"]);
     });
 
@@ -31,8 +31,9 @@ describe('Content Security Policy', () => {
         expect(directive('frame-src')).toEqual(['blob:']);
     });
 
-    it('passt zum Torwächter: keine fremden Ziele', () => {
-        expect(policy.REMOTE_ALLOWLIST).toEqual([]);
+    it('passt zum Torwächter: fremde Ziele nur die zwei Kommentarverzeichnisse', () => {
+        const hosts = [...new Set(policy.REMOTE_ALLOWLIST.map(e => new URL(e.pattern.source.replace(/\\/g, '').match(/https:\/\/[^/]+/)[0]).origin))];
+        expect(hosts.sort()).toEqual(directive('connect-src').filter(d => d.startsWith('https:')).sort());
     });
 });
 

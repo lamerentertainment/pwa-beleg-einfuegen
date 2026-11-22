@@ -6,8 +6,9 @@
  *
  * Grundsatz:
  * - Modus «lokal» (Standard, und nach jedem Neustart): keine einzige Netzwerkanfrage.
- * - Modus «verbunden» (nur auf Knopfdruck, endet automatisch): nur Abrufe (GET/HEAD), nur zur
- *   eigenen Website (App-Update). Die App sendet nie Daten und braucht keine fremden Server.
+ * - Modus «verbunden» (nur auf Knopfdruck, endet automatisch): nur Abrufe (GET/HEAD), zur eigenen
+ *   Website (App-Update) und zu den zwei öffentlichen Kommentarverzeichnissen (Onlinekommentar,
+ *   Glossagens; nur die ganzen Listen, nie einzelne Artikel). Die App sendet nie Daten.
  * Dateien, die bereits im Browser gespeichert sind, werden in beiden Modi ohne Netz geliefert.
  *
  * Übernommen aus pwa-pdf-einfuegen (public/sw-policy.js); dort zusätzlich Hugging Face.
@@ -19,9 +20,12 @@
     const DEFAULT_MINUTES = 30;
     const MAX_MINUTES = 120;
 
-    // Fremde Ziele, die im Modus «verbunden» erreichbar sind. Muss zu connect-src in csp.js passen:
-    // keine. Die App lädt nur ihre eigenen Dateien.
-    const REMOTE_ALLOWLIST = Object.freeze([]);
+    // Fremde Ziele, die im Modus «verbunden» erreichbar sind. Muss zu connect-src in csp.js passen.
+    // Bewusst eng: nur die Verzeichnisse aller Kommentare (src/zitate/kommentare.js).
+    const REMOTE_ALLOWLIST = Object.freeze([
+        { pattern: /^https:\/\/onlinekommentar\.ch\/api\/commentaries(?:\?[^#]*)?$/, label: 'Kommentarverzeichnis (Onlinekommentar)' },
+        { pattern: /^https:\/\/glossagens\.ch\/sitemap\.xml$/, label: 'Kommentarverzeichnis (Glossagens)' },
+    ]);
 
     /** Gespeicherter Zustand für einen gewünschten Modus. */
     function modeState(mode, now, minutes) {

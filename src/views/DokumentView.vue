@@ -9,6 +9,7 @@ import { closeDokument, dokument, openBeispiel, openClipboard, openDocx } from '
 import { findStellen, kontext, segment, stellenStatus } from '../docx/belege.js';
 import { eintragLabel, findEintrag } from '../akten/aktenverzeichnis.js';
 import { findCitationHits } from '../zitate/citations.js';
+import { kommentare, kommentarFor, ladeKommentarVerzeichnisse } from '../zitate/kommentare.js';
 
 const emit = defineEmits(['navigate']);
 const fileInput = ref(null);
@@ -55,6 +56,15 @@ const fundstellen = computed(() => {
         { title: 'Gesetzesartikel', site: 'fedlex.admin.ch', items: all.filter(z => z.kind === 'artikel') },
     ].filter(g => g.items.length);
 });
+// Kommentare zu den Artikeln (Verzeichnisse auf Wunsch einmal geladen, Suche lokal)
+const kommentarFrage = ref(false);
+async function kommentareLaden() {
+    kommentarFrage.value = false;
+    await ladeKommentarVerzeichnisse();
+}
+const kommentarStand = computed(() => (kommentare.index ? new Date(kommentare.index.at).toLocaleDateString('de-CH') : ''));
+const kommentarAnzahl = computed(() => fundstellen.value.flatMap(g => g.items).filter(z => kommentarFor(z.law, z.article)).length);
+
 const fundstellenCount = computed(() => fundstellen.value.reduce((n, g) => n + g.items.length, 0));
 
 // Beschreibung aus dem Aktenverzeichnis der Akte (Tooltip über der Stelle)
@@ -400,6 +410,45 @@ onUnmounted(() => listen(false));
               Automatisch erkannt, auch im Text unterstrichen. Ein Klick öffnet die Fundstelle im Internet (neuer Tab);
               übertragen wird nur sie, nicht der Text.
             </p>
+            <!-- Kommentare suchen: erst erklären, dann kurz verbinden -->
+            <div class="mb-2 rounded-box bg-base-200 p-2 text-xs">
+              <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
+                <span v-if="kommentare.status === 'laden'" class="flex items-center gap-1">
+                  <span class="loading loading-spinner loading-xs" /> {{ kommentare.progress }}
+                </span>
+                <template v-else-if="kommentare.index">
+                  <span class="flex-1">Kommentare: {{ kommentarAnzahl }} gefunden <span class="opacity-60">(Verzeichnisse vom {{ kommentarStand }})</span></span>
+                  <button class="link" @click="kommentarFrage = !kommentarFrage">Aktualisieren</button>
+                </template>
+                <template v-else>
+                  <span class="flex-1 opacity-80">Kommentare zu den Artikeln suchen (Onlinekommentar, Glossagens)?</span>
+                  <button class="btn btn-xs" @click="kommentarFrage = !kommentarFrage">Kommentare suchen …</button>
+                </template>
+              </div>
+              <p v-if="kommentare.status === 'fehler'" class="mt-1 text-error">Laden fehlgeschlagen: {{ kommentare.error }}</p>
+              <div v-if="kommentarFrage" class="mt-2 space-y-2 border-t border-base-300 pt-2">
+                <p>
+                  <b>Was passiert:</b> Die App stellt <b>kurz eine Internetverbindung</b> her (Modus «verbunden», einige
+                  Sekunden) und lädt die öffentlichen Verzeichnisse aller Kommentare von <b>onlinekommentar.ch</b> und
+                  <b>glossagens.ch</b>. Danach schaltet sie sofort zurück auf «lokal».
+                </p>
+                <p>
+                  <b>Übertragen wird nichts aus deinem Dokument</b>, nicht einmal, welche Artikel darin vorkommen: Die App
+                  lädt die ganzen Listen und sucht hier im Browser. Die Verzeichnisse bleiben gespeichert; die Links
+                  erscheinen danach auch ohne Internet bei jedem Dokument.
+                </p>
+                <p>
+                  Gefundene Kommentare stehen unter dem Artikel: zuerst Onlinekommentar, sonst Glossagens (von KI erstellt,
+                  von einer Redaktion geprüft). Ein Klick öffnet den Kommentar im Internet (neuer Tab). Die Verbindung steht im
+                  Internetverbindungsprotokoll.
+                </p>
+                <div class="flex flex-wrap gap-2">
+                  <button class="btn btn-primary btn-xs" @click="kommentareLaden">Verbinden und Verzeichnisse laden</button>
+                  <button class="btn btn-ghost btn-xs" @click="kommentarFrage = false">Abbrechen</button>
+                </div>
+              </div>
+            </div>
+
             <div v-for="group in fundstellen" :key="group.title" class="mb-2">
               <div class="text-xs font-medium opacity-70">{{ group.title }} <span class="font-normal">({{ group.site }})</span></div>
               <div v-for="z in group.items" :key="z.label">
@@ -411,6 +460,14 @@ onUnmounted(() => listen(false));
                   <a class="zitat truncate" :href="z.url" target="_blank" rel="noopener noreferrer" :title="`${z.label} – öffnet ${group.site} (neuer Tab)`" @click.stop>{{ z.label }}</a>
                   <span class="ml-auto text-xs opacity-60">{{ z.stellen.length > 1 ? `${z.stellen.length}×` : '↧' }}</span>
                 </div>
+                <a
+                  v-if="z.kind === 'artikel' && kommentarFor(z.law, z.article)"
+                  class="ml-3 block truncate text-xs text-primary hover:underline"
+                  :href="kommentarFor(z.law, z.article).url"
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  :title="`Kommentar zu ${z.label} – öffnet ${kommentarFor(z.law, z.article).quelle} im Internet (neuer Tab)`"
+                >↳ Kommentar: {{ kommentarFor(z.law, z.article).quelle }}</a>
                 <div v-if="vorschauZitate" class="mb-1 mt-0.5 space-y-0.5">
                   <button
                     v-for="st in z.stellen"
