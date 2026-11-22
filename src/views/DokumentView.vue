@@ -108,6 +108,48 @@ const vorschau = ref(readPref('dok.vorschau') === '1');
 // Belegliste nach Aktennummer (Standard) oder nach Reihenfolge im Text
 const belegSort = ref(readPref('dok.belegSort') === 'text' ? 'text' : 'nummer');
 watch(belegSort, v => writePref('dok.belegSort', v));
+const belegUeberschriften = ref(readPref('dok.belegUeberschriften') !== '0');
+watch(belegUeberschriften, on => writePref('dok.belegUeberschriften', on ? '1' : '0'));
+
+// Überschriftenpfad je Absatz («II. Erwägungen › 1. Beweiswürdigung»), auch in Tabellen; Absätze
+// in Fussnoten gehören zu «Fussnoten»
+const abschnittOf = computed(() => {
+    const map = new Map();
+    const path = [];
+    let heading = null;
+    const walk = blocks => {
+        for (const b of blocks) {
+            if (b.type === 'table') {
+                b.rows.forEach(r => r.cells.forEach(c => walk(c.blocks)));
+                continue;
+            }
+            if (b.level > 0) {
+                path.length = b.level - 1;
+                path[b.level - 1] = [b.number, b.text.trim()].filter(Boolean).join(' ');
+                heading = b.id;
+                continue;
+            }
+            map.set(b.id, { label: path.filter(Boolean).join(' › '), id: heading });
+        }
+    };
+    walk(doc.value?.blocks ?? []);
+    return map;
+});
+
+// Bei «Im Text»: vor dem ersten Beleg eines neuen Abschnitts dessen Überschrift (Beleg-Label → {label, id})
+const belegUeberschrift = computed(() => {
+    const out = new Map();
+    if (belegSort.value !== 'text' || !belegUeberschriften.value || !doc.value?.headings.length) return out;
+    let last = null;
+    for (const entry of belegliste.value) {
+        const pid = entry.stellen[0].key.split(':')[0];
+        const sec = abschnittOf.value.get(pid) ?? { label: 'Fussnoten', id: null };
+        const label = sec.label || 'Vor der ersten Überschrift';
+        if (label !== last) out.set(entry.beleg.label, { ...sec, label });
+        last = label;
+    }
+    return out;
+});
 watch(vorschau, on => writePref('dok.vorschau', on ? '1' : '0'));
 function readPref(key) {
     try { return localStorage.getItem(key); } catch { return null; }
@@ -415,14 +457,23 @@ onUnmounted(() => listen(false));
                 <input v-model="vorschau" type="checkbox" class="toggle toggle-xs" /> Vorschau
               </label>
             </summary>
-            <div class="mb-1 flex items-center gap-1 text-xs">
+            <div class="mb-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
               <span class="opacity-70">Reihenfolge:</span>
               <div class="join">
                 <button class="btn join-item btn-xs" :class="{ 'btn-active btn-neutral': belegSort === 'nummer' }" title="Nach Aktennummer (pag., dann Register)" @click="belegSort = 'nummer'">Nummer</button>
                 <button class="btn join-item btn-xs" :class="{ 'btn-active btn-neutral': belegSort === 'text' }" title="In der Reihenfolge, in der die Belege im Text zuerst vorkommen" @click="belegSort = 'text'">Im Text</button>
               </div>
+              <label v-if="belegSort === 'text' && doc.headings.length" class="ml-auto flex cursor-pointer items-center gap-1 opacity-80" title="Die Überschrift des Abschnitts zeigen, in dem die Belege zuerst vorkommen">
+                <input v-model="belegUeberschriften" type="checkbox" class="toggle toggle-xs" /> Überschriften
+              </label>
             </div>
             <div v-for="entry in belegliste" :key="entry.beleg.label">
+              <button
+                v-if="belegUeberschrift.get(entry.beleg.label)"
+                class="mt-2 block w-full truncate text-left text-xs font-semibold opacity-70 hover:underline"
+                :title="`${belegUeberschrift.get(entry.beleg.label).label} – zur Überschrift springen`"
+                @click="belegUeberschrift.get(entry.beleg.label).id && jump(belegUeberschrift.get(entry.beleg.label).id)"
+              >{{ belegUeberschrift.get(entry.beleg.label).label }}</button>
               <div
                 class="sprung-zeile -mx-1 flex cursor-pointer items-center gap-2 rounded px-1"
                 :title="entry.stellen.length > 1 ? 'Zur nächsten Stelle im Text springen' : 'Zur Stelle im Text springen'"
