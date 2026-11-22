@@ -1,6 +1,6 @@
 <script setup>
 // Word-Datei oder eingefügten Text lesen, Belegstellen anklicken (Etappen 2–4).
-import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { ClipboardDocumentIcon, DocumentTextIcon, XMarkIcon } from '@heroicons/vue/24/outline';
 import DocBlocks from '../components/DocBlocks.vue';
 import { activeAkte, addBeispielAkte, akten, setActive } from '../akten/aktenStore.js';
@@ -38,8 +38,8 @@ const marks = computed(() => {
 
 const status = hit => (hit.beleg ? stellenStatus(akte.value?.index ?? null, hit.beleg) : 'zitat');
 
-// Fundstellen im ganzen Dokument, je einmal mit Anzahl, in der Reihenfolge des Textes
-const fundstellen = computed(() => {
+// Urteile und Gesetzesartikel im ganzen Dokument, je einmal mit Anzahl, in der Reihenfolge des Textes
+const zitatGruppen = computed(() => {
     const paras = new Map((doc.value?.paragraphs ?? []).map(p => [p.id, p]));
     const byLabel = new Map();
     for (const [id, { hits }] of Object.entries(marks.value)) {
@@ -51,11 +51,25 @@ const fundstellen = computed(() => {
         });
     }
     const all = [...byLabel.values()];
-    return [
-        { title: 'Bundesgerichtsentscheide', site: 'bger.li', items: all.filter(z => z.kind !== 'artikel') },
-        { title: 'Gesetzesartikel', site: 'fedlex.admin.ch', items: all.filter(z => z.kind === 'artikel') },
-    ].filter(g => g.items.length);
+    return { urteile: all.filter(z => z.kind !== 'artikel'), artikel: all.filter(z => z.kind === 'artikel') };
 });
+
+const SEKTIONEN = [
+    { id: 'urteile', title: 'Urteile', site: 'bger.li', was: 'das Urteil auf bger.li' },
+    { id: 'artikel', title: 'Gesetzesartikel', site: 'fedlex.admin.ch', was: 'den Artikel in der Fedlex-Suche' },
+];
+// Je Abschnitt: Vorschau (aus) und Hervorheben im Text (an); im Browser gemerkt
+const zitatPrefs = reactive(Object.fromEntries(SEKTIONEN.map(({ id }) => [id, {
+    vorschau: readPref(`dok.vorschau.${id}`) === '1',
+    hl: readPref(`dok.hervorheben.${id}`) !== '0',
+}])));
+watch(zitatPrefs, prefs => {
+    for (const [id, { vorschau, hl }] of Object.entries(prefs)) {
+        writePref(`dok.vorschau.${id}`, vorschau ? '1' : '0');
+        writePref(`dok.hervorheben.${id}`, hl ? '1' : '0');
+    }
+}, { deep: true });
+const zitatAn = hit => zitatPrefs[hit.kind === 'artikel' ? 'artikel' : 'urteile'].hl;
 // Kommentare zu den Artikeln (Verzeichnisse auf Wunsch einmal geladen, Suche lokal)
 const kommentarFrage = ref(false);
 async function kommentareLaden() {
@@ -63,9 +77,7 @@ async function kommentareLaden() {
     await ladeKommentarVerzeichnisse();
 }
 const kommentarStand = computed(() => (kommentare.index ? new Date(kommentare.index.at).toLocaleDateString('de-CH') : ''));
-const kommentarAnzahl = computed(() => fundstellen.value.flatMap(g => g.items).filter(z => kommentarFor(z.law, z.article)).length);
-
-const fundstellenCount = computed(() => fundstellen.value.reduce((n, g) => n + g.items.length, 0));
+const kommentarAnzahl = computed(() => zitatGruppen.value.artikel.filter(z => kommentarFor(z.law, z.article)).length);
 
 // Beschreibung aus dem Aktenverzeichnis der Akte (Tooltip über der Stelle)
 function describe(hit) {
@@ -92,8 +104,6 @@ const belegliste = computed(() => {
 
 const vorschau = ref(readPref('dok.vorschau') === '1');
 watch(vorschau, on => writePref('dok.vorschau', on ? '1' : '0'));
-const vorschauZitate = ref(readPref('dok.vorschauZitate') === '1');
-watch(vorschauZitate, on => writePref('dok.vorschauZitate', on ? '1' : '0'));
 function readPref(key) {
     try { return localStorage.getItem(key); } catch { return null; }
 }
@@ -398,20 +408,26 @@ onUnmounted(() => listen(false));
             </div>
           </details>
         </section>
-        <section v-if="fundstellen.length" class="card bg-base-100 shadow-sm">
+        <template v-for="sec in SEKTIONEN" :key="sec.id">
+          <section v-if="zitatGruppen[sec.id].length" class="card bg-base-100 shadow-sm">
           <details class="card-body gap-1 p-4 text-sm">
             <summary class="mb-1 cursor-pointer select-none">
-              <span class="font-semibold">Fundstellen</span> <span class="opacity-60">({{ fundstellenCount }})</span>
-              <label class="float-right mt-0.5 flex cursor-pointer items-center gap-1 text-xs opacity-80" title="Unter jeder Fundstelle die Textstellen zeigen, an denen sie vorkommt" @click.stop>
-                <input v-model="vorschauZitate" type="checkbox" class="toggle toggle-xs" /> Vorschau
-              </label>
+              <span class="font-semibold">{{ sec.title }}</span> <span class="opacity-60">({{ zitatGruppen[sec.id].length }})</span>
             </summary>
+            <div class="mb-1 flex flex-wrap gap-x-4 gap-y-1 text-xs">
+              <label class="flex cursor-pointer items-center gap-1 opacity-80" :title="`${sec.title} im Text unterstreichen und anklickbar machen`">
+                <input v-model="zitatPrefs[sec.id].hl" type="checkbox" class="toggle toggle-xs" /> Im Text hervorheben
+              </label>
+              <label class="flex cursor-pointer items-center gap-1 opacity-80" title="Unter jedem Eintrag die Textstellen zeigen, an denen er vorkommt">
+                <input v-model="zitatPrefs[sec.id].vorschau" type="checkbox" class="toggle toggle-xs" /> Vorschau
+              </label>
+            </div>
             <p class="mb-1 text-xs opacity-70">
-              Automatisch erkannt, auch im Text unterstrichen. Ein Klick öffnet die Fundstelle im Internet (neuer Tab);
-              übertragen wird nur sie, nicht der Text.
+              Automatisch erkannt. Ein Klick öffnet {{ sec.was }} im Internet (neuer Tab); übertragen wird nur die Fundstelle,
+              nicht der Text.
             </p>
             <!-- Kommentare suchen: erst erklären, dann kurz verbinden -->
-            <div class="mb-2 rounded-box bg-base-200 p-2 text-xs">
+            <div v-if="sec.id === 'artikel'" class="mb-2 rounded-box bg-base-200 p-2 text-xs">
               <div class="flex flex-wrap items-center gap-x-2 gap-y-1">
                 <span v-if="kommentare.status === 'laden'" class="flex items-center gap-1">
                   <span class="loading loading-spinner loading-xs" /> {{ kommentare.progress }}
@@ -449,51 +465,49 @@ onUnmounted(() => listen(false));
               </div>
             </div>
 
-            <div v-for="group in fundstellen" :key="group.title" class="mb-2">
-              <div class="text-xs font-medium opacity-70">{{ group.title }} <span class="font-normal">({{ group.site }})</span></div>
-              <div v-for="z in group.items" :key="z.label">
-                <div
-                  class="-mx-1 flex cursor-pointer items-center gap-2 rounded px-1 hover:bg-base-200"
-                  :title="z.stellen.length > 1 ? 'Zur nächsten Stelle im Text springen' : 'Zur Stelle im Text springen'"
-                  @click="nextStelle(z)"
-                >
-                  <a class="zitat truncate" :href="z.url" target="_blank" rel="noopener noreferrer" :title="`${z.label} – öffnet ${group.site} (neuer Tab)`" @click.stop>{{ z.label }}</a>
-                  <span class="ml-auto text-xs opacity-60">{{ z.stellen.length > 1 ? `${z.stellen.length}×` : '↧' }}</span>
-                </div>
-                <a
-                  v-if="z.kind === 'artikel' && kommentarFor(z.law, z.article)"
-                  class="ml-3 block truncate text-xs text-primary hover:underline"
-                  :href="kommentarFor(z.law, z.article).url"
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  :title="`Kommentar zu ${z.label} – öffnet ${kommentarFor(z.law, z.article).quelle} im Internet (neuer Tab)`"
-                >↳ Kommentar: {{ kommentarFor(z.law, z.article).quelle }}</a>
-                <div v-if="vorschauZitate" class="mb-1 mt-0.5 space-y-0.5">
-                  <button
-                    v-for="st in z.stellen"
-                    :key="st.key"
-                    class="block w-full rounded px-1 text-left text-xs leading-snug opacity-75 hover:bg-base-200 hover:opacity-100"
-                    title="Zu dieser Stelle springen"
-                    @click="gotoStelle(st.key)"
-                  ><span v-if="st.note" class="opacity-60">Fn. </span>{{ st.vor }}<b>{{ st.stelle }}</b>{{ st.nach }}</button>
-                </div>
+            <div v-for="z in zitatGruppen[sec.id]" :key="z.label">
+              <div
+                class="-mx-1 flex cursor-pointer items-center gap-2 rounded px-1 hover:bg-base-200"
+                :title="z.stellen.length > 1 ? 'Zur nächsten Stelle im Text springen' : 'Zur Stelle im Text springen'"
+                @click="nextStelle(z)"
+              >
+                <a class="zitat truncate" :href="z.url" target="_blank" rel="noopener noreferrer" :title="`${z.label} – öffnet ${sec.site} (neuer Tab)`" @click.stop>{{ z.label }}</a>
+                <span class="ml-auto text-xs opacity-60">{{ z.stellen.length > 1 ? `${z.stellen.length}×` : '↧' }}</span>
+              </div>
+              <a
+                v-if="z.kind === 'artikel' && kommentarFor(z.law, z.article)"
+                class="ml-3 block truncate text-xs text-primary hover:underline"
+                :href="kommentarFor(z.law, z.article).url"
+                target="_blank"
+                rel="noopener noreferrer"
+                :title="`Kommentar zu ${z.label} – öffnet ${kommentarFor(z.law, z.article).quelle} im Internet (neuer Tab)`"
+              >↳ Kommentar: {{ kommentarFor(z.law, z.article).quelle }}</a>
+              <div v-if="zitatPrefs[sec.id].vorschau" class="mb-1 mt-0.5 space-y-0.5">
+                <button
+                  v-for="st in z.stellen"
+                  :key="st.key"
+                  class="block w-full rounded px-1 text-left text-xs leading-snug opacity-75 hover:bg-base-200 hover:opacity-100"
+                  title="Zu dieser Stelle springen"
+                  @click="gotoStelle(st.key)"
+                ><span v-if="st.note" class="opacity-60">Fn. </span>{{ st.vor }}<b>{{ st.stelle }}</b>{{ st.nach }}</button>
               </div>
             </div>
           </details>
-        </section>
+          </section>
+        </template>
       </aside>
 
       <article class="doc-paper rounded-box px-6 py-8 shadow-sm md:px-12">
         <div v-for="w in doc.warnings" :key="w" class="mb-4 text-xs text-gray-500">{{ w }}</div>
 
         <template v-if="mode === 'ganz'">
-          <DocBlocks :blocks="doc.blocks" :marks="marks" :status="status" :describe="describe" @beleg="onBeleg" @note="openNote = $event" />
+          <DocBlocks :blocks="doc.blocks" :marks="marks" :status="status" :describe="describe" :zitat-an="zitatAn" @beleg="onBeleg" @note="openNote = $event" />
         </template>
         <template v-else>
           <p v-if="!ausschnitte.length" class="text-gray-500">Keine Absätze mit Belegstellen.</p>
           <section v-for="(a, i) in ausschnitte" :key="i" class="doc-ausschnitt">
             <div v-if="a.label" class="doc-pfad">{{ a.label }}</div>
-            <DocBlocks :blocks="a.blocks" :marks="marks" :status="status" :describe="describe" @beleg="onBeleg" @note="openNote = $event" />
+            <DocBlocks :blocks="a.blocks" :marks="marks" :status="status" :describe="describe" :zitat-an="zitatAn" @beleg="onBeleg" @note="openNote = $event" />
           </section>
         </template>
 
@@ -501,7 +515,7 @@ onUnmounted(() => listen(false));
           <div v-for="note in notes" :id="`note-${note.key}`" :key="note.key" class="doc-note" :class="{ 'doc-note-open': openNote === note.key }">
             <span class="doc-note-number">{{ note.kind === 'footnote' ? note.number : `(${note.number})` }}</span>
             <div class="min-w-0 flex-1">
-              <DocBlocks :blocks="note.blocks" :marks="marks" :status="status" :describe="describe" @beleg="onBeleg" @note="openNote = $event" />
+              <DocBlocks :blocks="note.blocks" :marks="marks" :status="status" :describe="describe" :zitat-an="zitatAn" @beleg="onBeleg" @note="openNote = $event" />
             </div>
           </div>
         </section>
@@ -511,7 +525,7 @@ onUnmounted(() => listen(false));
           <div class="flex items-start gap-2">
             <span class="font-semibold">{{ doc.notes.get(openNote).number }}</span>
             <div class="min-w-0 flex-1">
-              <DocBlocks :blocks="doc.notes.get(openNote).blocks" :marks="marks" :status="status" :describe="describe" @beleg="onBeleg" />
+              <DocBlocks :blocks="doc.notes.get(openNote).blocks" :marks="marks" :status="status" :describe="describe" :zitat-an="zitatAn" @beleg="onBeleg" />
             </div>
             <button class="btn btn-ghost btn-xs btn-square" title="Schliessen" @click="openNote = null"><XMarkIcon class="size-4" /></button>
           </div>

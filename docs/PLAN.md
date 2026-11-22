@@ -162,7 +162,8 @@ für mehrere Zusatzdienste. Braucht dann `script-src 'wasm-unsafe-eval'` und die
 3. ✅ **Gesetzesartikel und Entscheide erkennen** (0.8.0): `src/zitate/citations.js` aus
    pwa-pdf-einfuegen (ecd42d0) samt Tests, ergänzt um `findCitationHits` (Stellen im Text). Im
    Dokument gepunktet unterstrichen (Artikel bis und mit Erlass, «Art. 19 Abs. 1 lit. c BetmG»),
-   Seitenleiste «Fundstellen» (eingeklappt) mit Anzahl und Sprung; BGE/Geschäftsnummern → bger.li,
+   Seitenleiste «Urteile» und «Gesetzesartikel» (0.10.0, je eingeklappt, mit Anzahl, Sprung, Vorschau und
+   «Im Text hervorheben», standardmässig an; aus = schlichter Text, Sprung geht weiter); BGE/Geschäftsnummern → bger.li,
    Artikel → Fedlex-Suche, erst auf Klick in neuem Tab (nur die Fundstelle wird übertragen).
    Überlappt eine Fundstelle eine Belegstelle, gilt die Belegstelle.
 3a. ✅ **Kommentare zu den Artikeln** (0.9.0, [`kommentare.js`](../src/zitate/kommentare.js)): auf Wunsch

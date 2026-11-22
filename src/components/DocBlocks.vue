@@ -11,6 +11,8 @@ const props = defineProps({
     status: { type: Function, required: true },
     /** Stelle → Beschreibung aus dem Aktenverzeichnis ('' ohne) */
     describe: { type: Function, default: () => '' },
+    /** Fundstelle (Urteil, Artikel) → im Text hervorheben? Sonst schlichter Text (springbar). */
+    zitatAn: { type: Function, default: () => true },
 });
 const emit = defineEmits(['beleg', 'note']);
 
@@ -50,7 +52,7 @@ const hitOf = (p, i) => props.marks[p.id].hits[i];
       <tbody>
         <tr v-for="(row, r) in block.rows" :key="r">
           <td v-for="(cell, c) in row.cells" :key="c" :colspan="cell.colSpan" :rowspan="cell.rowSpan">
-            <DocBlocks :blocks="cell.blocks" :marks="marks" :status="status" :describe="describe" @beleg="emit('beleg', $event)" @note="emit('note', $event)" />
+            <DocBlocks :blocks="cell.blocks" :marks="marks" :status="status" :describe="describe" :zitat-an="zitatAn" @beleg="emit('beleg', $event)" @note="emit('note', $event)" />
           </td>
         </tr>
       </tbody>
@@ -67,7 +69,7 @@ const hitOf = (p, i) => props.marks[p.id].hits[i];
       <span v-if="block.number" class="doc-number">{{ block.number }}</span>
       <template v-for="(group, g) in groupsOf(block)" :key="g">
         <a
-          v-if="group.hit !== null && hitOf(block, group.hit).url"
+          v-if="group.hit !== null && hitOf(block, group.hit).url && zitatAn(hitOf(block, group.hit))"
           :href="hitOf(block, group.hit).url"
           target="_blank"
           rel="noopener noreferrer"
@@ -80,6 +82,15 @@ const hitOf = (p, i) => props.marks[p.id].hits[i];
           :key="k"
           :style="runStyle(piece.run.fmt)"
         >{{ piece.text }}</component></a>
+        <span
+          v-else-if="group.hit !== null && hitOf(block, group.hit).url"
+          :data-stelle="`${block.id}:${group.hit}`"
+        ><component
+          :is="vaTag(piece.run.fmt)"
+          v-for="(piece, k) in group.pieces"
+          :key="k"
+          :style="runStyle(piece.run.fmt)"
+        >{{ piece.text }}</component></span>
         <a
           v-else-if="group.hit !== null"
           href="#"
