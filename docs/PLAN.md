@@ -73,7 +73,9 @@ ihrer eigenen **Schriftfarbe** hinein. Belegstellen stehen **in Klammern im Text
   Docs `#ftnt1` und LibreOffice `#sdfootnote1sym`; Chrome macht daraus ganze Adressen, gezählt wird
   nur der Teil nach `#`). Ohne brauchbares HTML gilt der reine Text.
 - **Mitgelieferte Beispiele** ([`scripts/beispiele/build.mjs`](../scripts/beispiele/build.mjs)): ein
-  erfundenes Zirkulationsblatt mit Word-typischen Eigenheiten und die passende Beispielakte (PDF). Sie
+  erfundenes Zirkulationsblatt mit Word-typischen Eigenheiten und die passende Beispielakte (PDF, mit
+  Aktenverzeichnis). Es zeigt den ganzen Funktionsumfang (0.8.2): Aufzählungen («Reg. 4 Bel. 2, Bel. 3, 6»,
+  «pag. 3.1.2, .3 und .5»), Gesetzesartikel und Bundesgerichtsentscheide (echte Urteile zum Thema). Sie
   liegen im App-Speicher, funktionieren also auch offline («Mit Beispiel ausprobieren», «Beispielakte»).
 - Echte Zirkulationsblätter liegen nicht vor; getestet wird mit erfundenen Beispielen.
 

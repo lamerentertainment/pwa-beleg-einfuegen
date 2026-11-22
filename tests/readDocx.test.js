@@ -107,6 +107,15 @@ describe('Beispiel-Zirkulationsblatt', async () => {
         expect(marked.runs[0].fmt.bg).toBe('#ffff00');
     });
 
+    it('zeigt den ganzen Funktionsumfang: Aufzählungen, Gesetzesartikel, Entscheide', async () => {
+        const { findStellen } = await import('../src/docx/belege.js');
+        const { findCitationHits } = await import('../src/zitate/citations.js');
+        const belege = d.paragraphs.flatMap(p => findStellen(p.text).map(h => [p.text.slice(h.start, h.end), h.beleg.label]));
+        expect(belege).toEqual(expect.arrayContaining([['Bel. 3', 'Reg. 4 Bel. 3'], ['6', 'Reg. 4 Bel. 6'], ['.3', 'pag. 3.1.3'], ['.5', 'pag. 3.1.5']]));
+        const kinds = new Set(d.paragraphs.flatMap(p => findCitationHits(p.text).map(h => h.kind)));
+        expect([...kinds].sort()).toEqual(['artikel', 'bge', 'entscheid']);
+    });
+
     it('liest Fussnote und Tabelle', () => {
         const note = d.notes.get('footnote:1');
         expect(note.number).toBe(1);

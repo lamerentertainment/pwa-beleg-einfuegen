@@ -80,6 +80,9 @@ const body = [
         + r('pa') + proof + r('g. 10.1.') + proofEnd + r('7 f.).'), { jc: 'both' }),
     p(r('Der Beschuldigte bestritt den Vorwurf in allen Einvernahmen (pag. 10.1.3, 10.1.9 und 10.2.1). '
         + 'Er gab an, die Privatklägerin nur weggestossen zu haben (Bel. 10.1.4).'), { jc: 'both' }),
+    // Aufzählungen: kurze Nummern beziehen sich auf die volle davor
+    p(r('Die Privatklägerin schilderte den Vorfall bei der Polizei und vor der Staatsanwaltschaft (Reg. 4 Bel. 2, Bel. 3, 6). '
+        + 'Der Arztbericht hält Prellungen am Oberarm und am Rücken fest (pag. 3.1.2, .3 und .5).'), { jc: 'both' }),
     table,
 
     p(r('Erwägungen'), { style: 'berschrift1' }),
@@ -92,9 +95,15 @@ const body = [
     p(r('Einverstanden; Datum der ersten Einvernahme prüfen (15.03.2025 oder 16.03.2025?).', { color: 'rc', hl: 'yellow' })),
     p(r('Rechtliche Würdigung'), { style: 'berschrift2' }),
     p(r('Gestützt auf die Beweiswürdigung (E. ') + refField('_Ref200000001', '1') + r(') ist der Tatbestand der '
-        + 'einfachen Körperverletzung erfüllt. Zur Abgrenzung von den Tätlichkeiten siehe ')
+        + 'einfachen Körperverletzung nach Art. 123 Ziff. 1 Abs. 1 StGB erfüllt. Zur Abgrenzung von den Tätlichkeiten '
+        + '(Art. 126 StGB) siehe ')
         + '<w:hyperlink r:id="rId10" w:history="1">' + r('BGE 134 IV 189', { color: '0563C1' }) + '</w:hyperlink>'
-        + r(' E. 1.1.'), { jc: 'both' }),
+        + r(' E. 1.1 ff.; zum Ermessen des Sachgerichts bei dieser Abgrenzung die Urteile 6B_966/2018 vom '
+        + '10. Januar 2019 und 6B_6/2025 vom 23. April 2025.'), { jc: 'both' }),
+    p(r('Bei der Strafzumessung sind Art. 47 und Art. 49 Abs. 1 StGB zu beachten; der Beschuldigte ist nicht '
+        + 'vorbestraft (pag. 10.1.11 f.).'), { jc: 'both' }),
+    p(r('→ RC: Unschuldsvermutung nach Art. 10 Abs. 3 StPO und Art. 32 Abs. 1 BV ausdrücklich ansprechen? '
+        + 'Siehe auch Urteil 6B_6/2025.', { color: 'rc' })),
     p(r('Die Belege ausserhalb der Akte sind zu prüfen: pag. 10.1.30 gibt es nicht (Einvernahme hat 12 Seiten).',
         { color: 'gs' })),
     `<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1417" w:right="1417" w:bottom="1134" w:left="1417"/></w:sectPr>`,
