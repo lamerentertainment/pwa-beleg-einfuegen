@@ -429,8 +429,8 @@ onUnmounted(() => listen(false));
               {{ counts.total }} Belegstellen<span v-if="counts.fehlt" class="text-error">, {{ counts.fehlt }} nicht in der Akte</span>
             </p>
             <div class="join w-full">
-              <button class="btn join-item btn-sm flex-1" :class="{ 'btn-active btn-neutral': mode === 'ganz' }" @click="mode = 'ganz'">Ganz</button>
-              <button class="btn join-item btn-sm flex-1" :class="{ 'btn-active btn-neutral': mode === 'ausschnitte' }" @click="mode = 'ausschnitte'">Ausschnitte</button>
+              <button class="btn join-item btn-sm flex-1" :class="{ 'btn-active btn-neutral': mode === 'ganz' }" title="Ganzes Dokument anzeigen" @click="mode = 'ganz'">Ganz</button>
+              <button class="btn join-item btn-sm flex-1" :class="{ 'btn-active btn-neutral': mode === 'ausschnitte' }" title="Nur Ausschnitte mit Belegstellen anzeigen" @click="mode = 'ausschnitte'">Ausschnitte</button>
             </div>
             <div class="flex flex-wrap gap-1">
               <button class="btn btn-ghost btn-xs" title="Oder Ctrl+V" @click="pasteButton"><ClipboardDocumentIcon class="size-4" /> Neu einfügen</button>
