@@ -70,7 +70,9 @@ function onEnter() {
 }
 
 function alsDokument() {
-    if (openClipboard(pasted.value ?? { text: value.value })) emit('navigate', 'dokument');
+    // Zuerst wechseln, damit «Text wird verarbeitet …» gleich zu sehen ist
+    emit('navigate', 'dokument');
+    openClipboard(pasted.value ?? { text: value.value });
 }
 
 function clear() {

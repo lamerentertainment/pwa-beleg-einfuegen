@@ -12,15 +12,21 @@ export const dokument = reactive({
     /** Modell aus readDocx.js (nicht reaktiv: gross und unveränderlich) */
     doc: null,
     loading: false,
+    /** Was gerade läuft (Anzeige während loading) */
+    loadingText: '',
     error: '',
 });
+
+// Einen Frame zeichnen lassen, bevor gerechnet wird: sonst bleibt der Bildschirm stehen, bis alles
+// fertig ist, und die App wirkt abgestürzt.
+const paint = () => new Promise(resolve => requestAnimationFrame(() => setTimeout(resolve, 0)));
 
 let current = 0;
 
 /** Öffnet eine .docx-Datei (File/Blob). */
 export async function openDocx(file, name = file.name) {
     const call = ++current;
-    Object.assign(dokument, { loading: true, error: '' });
+    Object.assign(dokument, { loading: true, loadingText: 'Dokument wird gelesen …', error: '' });
     try {
         const doc = await readDocx(file);
         if (call !== current) return;
@@ -42,18 +48,33 @@ export function openText(text) {
     Object.assign(dokument, { name: 'Eingefügter Text', source: 'text', doc: markRaw(doc), loading: false, error: '' });
 }
 
+/** Enthält die Zwischenablage etwas, das sich anzeigen lässt? (schnell, ohne zu lesen) */
+export const hasClipboardText = ({ html = '', text = '' }) => !!(html?.trim() || text?.trim());
+
 /**
  * Zeigt den Inhalt der Zwischenablage (Ctrl+V, Ziehen, Knopf). Aus Word kommt HTML mit Farben,
- * Nummern und Fussnoten; ohne brauchbares HTML gilt der reine Text.
+ * Nummern und Fussnoten; ohne brauchbares HTML gilt der reine Text. Zeigt zuerst «Text wird
+ * verarbeitet …» und rechnet erst danach (langer Text braucht auf einem Büro-PC einige Sekunden).
  * @param {{html?: string, text?: string}} data
- * @returns {boolean} ob etwas angezeigt wird
+ * @returns {Promise<boolean>} ob etwas angezeigt wird
  */
-export function openClipboard({ html = '', text = '' }) {
+export async function openClipboard({ html = '', text = '' }) {
+    html ??= '';
+    text ??= '';
+    if (!hasClipboardText({ html, text })) return false;
+    const call = ++current;
+    const long = html.length + text.length > 300_000;
+    Object.assign(dokument, {
+        loading: true,
+        loadingText: long ? 'Langer Text wird verarbeitet – das kann einige Sekunden dauern …' : 'Text wird verarbeitet …',
+        error: '',
+    });
+    await paint();
+    if (call !== current) return false;
     if (html.trim()) {
         try {
             const doc = readHtml(html);
             if (doc.paragraphs.some(p => p.text.trim())) {
-                current++;
                 Object.assign(dokument, { name: 'Eingefügter Text', source: 'html', doc: markRaw(doc), loading: false, error: '' });
                 return true;
             }
@@ -61,8 +82,12 @@ export function openClipboard({ html = '', text = '' }) {
             console.warn('[dokument] HTML aus der Zwischenablage', err);
         }
     }
-    if (!text.trim()) return false;
-    openText(text);
+    const doc = textDocument(text);
+    if (!doc.paragraphs.length) {
+        dokument.loading = false;
+        return false;
+    }
+    Object.assign(dokument, { name: 'Eingefügter Text', source: 'text', doc: markRaw(doc), loading: false, error: '' });
     return true;
 }
 

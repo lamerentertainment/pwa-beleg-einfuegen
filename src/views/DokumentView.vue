@@ -6,7 +6,7 @@ import DocBlocks from '../components/DocBlocks.vue';
 import TocTree from '../components/TocTree.vue';
 import { activeAkte, addBeispielAkte, akten, laufwerkGesperrt, setActive } from '../akten/aktenStore.js';
 import { showBeleg } from '../akten/belegViewer.js';
-import { closeDokument, dokument, openBeispiel, openClipboard, openDocx } from '../docx/dokument.js';
+import { closeDokument, dokument, hasClipboardText, openBeispiel, openClipboard, openDocx } from '../docx/dokument.js';
 import { findStellen, kontext, segment, stellenStatus } from '../docx/belege.js';
 import { eintragLabel, findEintrag } from '../akten/aktenverzeichnis.js';
 import { findCitationHits } from '../zitate/citations.js';
@@ -242,9 +242,12 @@ function onPaste(event) {
         openDocx(file);
         return;
     }
-    if (openClipboard({ html: data?.getData('text/html'), text: data?.getData('text/plain') })) {
+    // Daten jetzt lesen (nach dem Ereignis ist die Zwischenablage nicht mehr zugänglich), dann rechnen
+    const clip = { html: data?.getData('text/html') ?? '', text: data?.getData('text/plain') ?? '' };
+    if (hasClipboardText(clip)) {
         event.preventDefault();
         pasteError.value = '';
+        openClipboard(clip);
     } else {
         pasteError.value = 'Die Zwischenablage enthält keinen Text.';
     }
@@ -264,7 +267,7 @@ async function pasteButton() {
         } else {
             text = await navigator.clipboard.readText();
         }
-        if (!openClipboard({ html, text })) pasteError.value = 'Die Zwischenablage enthält keinen Text. Zuerst in Word markieren und kopieren (Ctrl+C).';
+        if (!(await openClipboard({ html, text }))) pasteError.value = 'Die Zwischenablage enthält keinen Text. Zuerst in Word markieren und kopieren (Ctrl+C).';
     } catch {
         pasteError.value = 'Kein Zugriff auf die Zwischenablage. Ins Feld klicken und Ctrl+V drücken geht immer.';
         pasteZone.value?.focus();
@@ -339,8 +342,10 @@ onUnmounted(() => listen(false));
       </p>
     </section>
 
-    <div v-else-if="dokument.loading" class="flex items-center gap-2 p-6 opacity-70">
-      <span class="loading loading-spinner" /> Dokument wird gelesen …
+    <div v-else-if="dokument.loading" role="status" aria-live="polite" class="flex flex-col items-center gap-3 rounded-box bg-base-100 p-12 text-center shadow-sm">
+      <span class="loading loading-spinner loading-lg text-primary" />
+      <p class="font-semibold">{{ dokument.loadingText || 'Bitte warten …' }}</p>
+      <p class="text-sm opacity-70">Belegstellen, Urteile und Gesetzesartikel werden gesucht und markiert.</p>
     </div>
 
     <!-- Dokument -->
