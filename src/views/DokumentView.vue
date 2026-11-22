@@ -3,6 +3,7 @@
 import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { ClipboardDocumentIcon, DocumentTextIcon, XMarkIcon } from '@heroicons/vue/24/outline';
 import DocBlocks from '../components/DocBlocks.vue';
+import TocTree from '../components/TocTree.vue';
 import { activeAkte, addBeispielAkte, akten, laufwerkGesperrt, setActive } from '../akten/aktenStore.js';
 import { showBeleg } from '../akten/belegViewer.js';
 import { closeDokument, dokument, openBeispiel, openClipboard, openDocx } from '../docx/dokument.js';
@@ -170,6 +171,28 @@ const ausschnitte = computed(() => {
     }
     return out;
 });
+
+// Inhaltsverzeichnis als Baum (Ebenen aus den Überschriften); Unterabschnitte zu Beginn zugeklappt
+const toc = computed(() => {
+    const root = [];
+    const stack = [];
+    for (const h of doc.value?.headings ?? []) {
+        const node = { ...h, children: [] };
+        while (stack.length && stack.at(-1).level >= h.level) stack.pop();
+        (stack.at(-1)?.children ?? root).push(node);
+        stack.push(node);
+    }
+    return root;
+});
+const tocOpen = reactive(new Set());
+watch(doc, () => tocOpen.clear());
+const tocHasChildren = computed(() => toc.value.some(n => n.children.length));
+function tocAlle(open) {
+    tocOpen.clear();
+    if (!open) return;
+    const walk = nodes => nodes.forEach(n => { if (n.children.length) { tocOpen.add(n.id); walk(n.children); } });
+    walk(toc.value);
+}
 
 const notes = computed(() => [...(doc.value?.notes.values() ?? [])].sort((a, b) => a.number - b.number));
 
@@ -366,14 +389,12 @@ onUnmounted(() => listen(false));
 
         <section v-if="doc.headings.length" class="card bg-base-100 shadow-sm">
           <details class="card-body gap-1 p-4 text-sm">
-            <summary class="mb-1 cursor-pointer select-none font-semibold">Inhalt <span class="font-normal opacity-60">({{ doc.headings.length }})</span></summary>
-            <button
-              v-for="h in doc.headings"
-              :key="h.id"
-              class="block w-full truncate py-0.5 text-left hover:underline"
-              :style="{ paddingLeft: `${(h.level - 1) * 0.75}rem` }"
-              @click="jump(h.id)"
-            >{{ [h.number, h.text].filter(Boolean).join(' ') }}</button>
+            <summary class="mb-1 cursor-pointer select-none font-semibold">Inhaltsverzeichnis <span class="font-normal opacity-60">({{ doc.headings.length }})</span></summary>
+            <div v-if="tocHasChildren" class="mb-1 flex gap-3 text-xs">
+              <button class="link opacity-70" @click="tocAlle(true)">Alle aufklappen</button>
+              <button class="link opacity-70" @click="tocAlle(false)">Alle zuklappen</button>
+            </div>
+            <TocTree :nodes="toc" :open="tocOpen" @jump="jump" />
           </details>
         </section>
 
