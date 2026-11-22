@@ -313,16 +313,16 @@ onUnmounted(() => listen(false));
         </section>
 
         <section v-if="doc.headings.length" class="card bg-base-100 shadow-sm">
-          <div class="card-body gap-1 p-4 text-sm">
-            <h3 class="font-semibold">Inhalt</h3>
+          <details class="card-body gap-1 p-4 text-sm">
+            <summary class="mb-1 cursor-pointer select-none font-semibold">Inhalt <span class="font-normal opacity-60">({{ doc.headings.length }})</span></summary>
             <button
               v-for="h in doc.headings"
               :key="h.id"
-              class="truncate text-left hover:underline"
+              class="block w-full truncate py-0.5 text-left hover:underline"
               :style="{ paddingLeft: `${(h.level - 1) * 0.75}rem` }"
               @click="jump(h.id)"
             >{{ [h.number, h.text].filter(Boolean).join(' ') }}</button>
-          </div>
+          </details>
         </section>
 
         <section v-if="belegliste.length" class="card bg-base-100 shadow-sm">
