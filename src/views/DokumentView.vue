@@ -100,10 +100,14 @@ const belegliste = computed(() => {
         });
     }
     const key = b => `${b.series.startsWith('reg') ? 1 : 0} ${b.series.replace(/\d+/g, d => d.padStart(5, '0'))} ${String(b.n).padStart(6, '0')}`;
-    return [...byLabel.values()].sort((a, b) => key(a.beleg).localeCompare(key(b.beleg)));
+    const list = [...byLabel.values()]; // Reihenfolge der ersten Nennung im Text
+    return belegSort.value === 'text' ? list : list.sort((a, b) => key(a.beleg).localeCompare(key(b.beleg)));
 });
 
 const vorschau = ref(readPref('dok.vorschau') === '1');
+// Belegliste nach Aktennummer (Standard) oder nach Reihenfolge im Text
+const belegSort = ref(readPref('dok.belegSort') === 'text' ? 'text' : 'nummer');
+watch(belegSort, v => writePref('dok.belegSort', v));
 watch(vorschau, on => writePref('dok.vorschau', on ? '1' : '0'));
 function readPref(key) {
     try { return localStorage.getItem(key); } catch { return null; }
@@ -411,9 +415,16 @@ onUnmounted(() => listen(false));
                 <input v-model="vorschau" type="checkbox" class="toggle toggle-xs" /> Vorschau
               </label>
             </summary>
+            <div class="mb-1 flex items-center gap-1 text-xs">
+              <span class="opacity-70">Reihenfolge:</span>
+              <div class="join">
+                <button class="btn join-item btn-xs" :class="{ 'btn-active btn-neutral': belegSort === 'nummer' }" title="Nach Aktennummer (pag., dann Register)" @click="belegSort = 'nummer'">Nummer</button>
+                <button class="btn join-item btn-xs" :class="{ 'btn-active btn-neutral': belegSort === 'text' }" title="In der Reihenfolge, in der die Belege im Text zuerst vorkommen" @click="belegSort = 'text'">Im Text</button>
+              </div>
+            </div>
             <div v-for="entry in belegliste" :key="entry.beleg.label">
               <div
-                class="-mx-1 flex cursor-pointer items-center gap-2 rounded px-1 hover:bg-base-200"
+                class="sprung-zeile -mx-1 flex cursor-pointer items-center gap-2 rounded px-1"
                 :title="entry.stellen.length > 1 ? 'Zur nächsten Stelle im Text springen' : 'Zur Stelle im Text springen'"
                 @click="nextStelle(entry)"
               >
@@ -429,7 +440,7 @@ onUnmounted(() => listen(false));
                 <button
                   v-for="s in entry.stellen"
                   :key="s.key"
-                  class="block w-full rounded px-1 text-left text-xs leading-snug opacity-75 hover:bg-base-200 hover:opacity-100"
+                  class="sprung-zeile block w-full rounded px-1 text-left text-xs leading-snug opacity-75 hover:opacity-100"
                   title="Zu dieser Stelle springen"
                   @click="gotoStelle(s.key)"
                 ><span v-if="s.note" class="opacity-60">Fn. </span>{{ s.vor }}<b>{{ s.stelle }}</b>{{ s.nach }}</button>
@@ -496,7 +507,7 @@ onUnmounted(() => listen(false));
 
             <div v-for="z in zitatGruppen[sec.id]" :key="z.label">
               <div
-                class="-mx-1 flex cursor-pointer items-center gap-2 rounded px-1 hover:bg-base-200"
+                class="sprung-zeile -mx-1 flex cursor-pointer items-center gap-2 rounded px-1"
                 :title="z.stellen.length > 1 ? 'Zur nächsten Stelle im Text springen' : 'Zur Stelle im Text springen'"
                 @click="nextStelle(z)"
               >
@@ -515,7 +526,7 @@ onUnmounted(() => listen(false));
                 <button
                   v-for="st in z.stellen"
                   :key="st.key"
-                  class="block w-full rounded px-1 text-left text-xs leading-snug opacity-75 hover:bg-base-200 hover:opacity-100"
+                  class="sprung-zeile block w-full rounded px-1 text-left text-xs leading-snug opacity-75 hover:opacity-100"
                   title="Zu dieser Stelle springen"
                   @click="gotoStelle(st.key)"
                 ><span v-if="st.note" class="opacity-60">Fn. </span>{{ st.vor }}<b>{{ st.stelle }}</b>{{ st.nach }}</button>
