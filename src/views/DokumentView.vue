@@ -129,7 +129,8 @@ const abschnittOf = computed(() => {
                 heading = b.id;
                 continue;
             }
-            map.set(b.id, { label: path.filter(Boolean).join(' › '), id: heading });
+            const parts = path.filter(Boolean);
+            map.set(b.id, { label: parts.join(' › '), last: parts.at(-1) ?? '', id: heading });
         }
     };
     walk(doc.value?.blocks ?? []);
@@ -143,10 +144,11 @@ const belegUeberschrift = computed(() => {
     let last = null;
     for (const entry of belegliste.value) {
         const pid = entry.stellen[0].key.split(':')[0];
-        const sec = abschnittOf.value.get(pid) ?? { label: 'Fussnoten', id: null };
-        const label = sec.label || 'Vor der ersten Überschrift';
-        if (label !== last) out.set(entry.beleg.label, { ...sec, label });
-        last = label;
+        const sec = abschnittOf.value.get(pid) ?? { label: 'Fussnoten', last: 'Fussnoten', id: null };
+        const path = sec.label || 'Vor der ersten Überschrift';
+        // Angezeigt wird die letzte (zutreffendste) Überschrift, der ganze Pfad im Tooltip
+        if (path !== last) out.set(entry.beleg.label, { ...sec, label: path, short: sec.last || path });
+        last = path;
     }
     return out;
 });
@@ -471,9 +473,9 @@ onUnmounted(() => listen(false));
               <button
                 v-if="belegUeberschrift.get(entry.beleg.label)"
                 class="mt-2 block w-full truncate text-left text-xs font-semibold opacity-70 hover:underline"
-                :title="`${belegUeberschrift.get(entry.beleg.label).label} – zur Überschrift springen`"
+                :title="belegUeberschrift.get(entry.beleg.label).id ? `${belegUeberschrift.get(entry.beleg.label).label} – zur Überschrift springen` : belegUeberschrift.get(entry.beleg.label).label === 'Fussnoten' ? 'Belege, die nur in Fussnoten vorkommen' : belegUeberschrift.get(entry.beleg.label).label"
                 @click="belegUeberschrift.get(entry.beleg.label).id && jump(belegUeberschrift.get(entry.beleg.label).id)"
-              >{{ belegUeberschrift.get(entry.beleg.label).label }}</button>
+              >{{ belegUeberschrift.get(entry.beleg.label).short }}</button>
               <div
                 class="sprung-zeile -mx-1 flex cursor-pointer items-center gap-2 rounded px-1"
                 :title="entry.stellen.length > 1 ? 'Zur nächsten Stelle im Text springen' : 'Zur Stelle im Text springen'"
