@@ -79,3 +79,4 @@ h3.doc-p, h4.doc-p, h5.doc-p, h6.doc-p { font-size: 1.05em; font-weight: 700; ma
 /* Fundstellen (Bundesgerichtsentscheide, Gesetzesartikel): Links ins Internet, anders als Belege */
 .zitat { color: inherit; text-decoration: underline dotted #0d9488; text-decoration-thickness: 2px; text-underline-offset: 3px; }
 .zitat:hover { background: rgba(13, 148, 136, 0.12); }
+

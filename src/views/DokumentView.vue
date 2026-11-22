@@ -351,13 +351,13 @@ onUnmounted(() => listen(false));
         </section>
 
         <section v-if="belegliste.length" class="card bg-base-100 shadow-sm">
-          <div class="card-body gap-1 p-4 text-sm">
-            <div class="flex items-center gap-2">
-              <h3 class="flex-1 font-semibold">Belege</h3>
-              <label class="flex cursor-pointer items-center gap-1 text-xs opacity-80" title="Unter jedem Beleg die Textstellen zeigen, an denen er vorkommt">
+          <details class="card-body gap-1 p-4 text-sm" open>
+            <summary class="mb-1 cursor-pointer select-none">
+              <span class="font-semibold">Belege</span> <span class="opacity-60">({{ belegliste.length }})</span>
+              <label class="float-right mt-0.5 flex cursor-pointer items-center gap-1 text-xs opacity-80" title="Unter jedem Beleg die Textstellen zeigen, an denen er vorkommt" @click.stop>
                 <input v-model="vorschau" type="checkbox" class="toggle toggle-xs" /> Vorschau
               </label>
-            </div>
+            </summary>
             <div v-for="entry in belegliste" :key="entry.beleg.label">
               <div
                 class="-mx-1 flex cursor-pointer items-center gap-2 rounded px-1 hover:bg-base-200"
@@ -382,7 +382,7 @@ onUnmounted(() => listen(false));
                 ><span v-if="s.note" class="opacity-60">Fn. </span>{{ s.vor }}<b>{{ s.stelle }}</b>{{ s.nach }}</button>
               </div>
             </div>
-          </div>
+          </details>
         </section>
         <section v-if="fundstellen.length" class="card bg-base-100 shadow-sm">
           <details class="card-body gap-1 p-4 text-sm">
