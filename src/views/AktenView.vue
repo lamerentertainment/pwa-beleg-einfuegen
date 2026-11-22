@@ -4,7 +4,7 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref } from 'vue';
 import { ArchiveBoxIcon, FolderIcon } from '@heroicons/vue/24/outline';
 import {
     activeAkte, addBeispielAkte, akten, allowAkte, COPY_CONFIRM_BYTES, copySupported, createAkte, freeStorage, isZip,
-    measureAkte, pickAkte, readAkte, removeAkte, renameAkte, replaceHandle, setActive,
+    laufwerke, laufwerkGesperrt, measureAkte, pickAkte, readAkte, removeAkte, renameAkte, replaceHandle, setActive, setLaufwerke,
 } from '../akten/aktenStore.js';
 import { showBeleg } from '../akten/belegViewer.js';
 import QuickPaste from '../components/QuickPaste.vue';
@@ -211,10 +211,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
             @click="expanded = !expanded"
           >{{ expanded ? 'Zuklappen' : akten.list.length > 1 ? `Andere Akte wählen (${akten.list.length})` : 'Akte hinzufügen' }}</button>
           <div v-if="showAll" class="flex w-full flex-wrap justify-end gap-2">
-            <button class="btn btn-sm btn-primary" :disabled="!akten.supported || !!progress || measuring" @click="add('ordner')">
+            <button class="btn btn-sm btn-primary" :disabled="!akten.supported || !!progress || measuring || !laufwerke.an" @click="add('ordner')">
               <FolderIcon class="size-4" /> Ordner verknüpfen
             </button>
-            <button class="btn btn-sm" :disabled="!akten.supported || !!progress || measuring" @click="add('zip')">
+            <button class="btn btn-sm" :disabled="!akten.supported || !!progress || measuring || !laufwerke.an" @click="add('zip')">
               <ArchiveBoxIcon class="size-4" /> ZIP-Datei verknüpfen
             </button>
             <button
@@ -225,6 +225,18 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
             >Beispielakte</button>
           </div>
         </div>
+        <div v-if="!laufwerke.an" role="alert" class="alert alert-error alert-soft flex flex-wrap text-sm">
+          <span class="flex-1">
+            <b>Zugriff auf Laufwerke gesperrt.</b> Ordner und ZIP-Dateien werden nicht gelesen, weder auf diesem Rechner noch
+            auf Netzlaufwerken. Verfügbar sind nur Akten mit Kopie im App-Speicher und die Beispielakte.
+          </span>
+          <button class="btn btn-sm" @click="setLaufwerke(true)">Wieder erlauben</button>
+        </div>
+        <p v-else class="text-xs opacity-70">
+          «Lokal» heisst: kein Internet. Ordner und ZIP-Dateien auf diesem Rechner und auf <b>Netzlaufwerken im Intranet</b>
+          bleiben lesbar; sie kommen über das Betriebssystem, nicht aus dem Internet. Oben mit
+          <button class="link" @click="setLaufwerke(false)">«Laufwerke»</button> lässt sich dieser Zugriff sperren.
+        </p>
         <p v-if="showAll" class="text-sm opacity-80">
           Ein Ordner (mit Unterordnern) oder eine ZIP-Datei mit den PDF einer Akte. Ohne die Option «In den App-Speicher
           kopieren» wird nichts kopiert: Der Browser erhält nur Lesezugriff auf das Original. Die PDF werden an ihrem Namen erkannt, z. B. <code>pag_10_1_1-12.pdf</code>,
@@ -326,7 +338,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
             </div>
 
             <div class="flex-1">
-              <button v-if="akte.permission && akte.permission !== 'granted'" class="btn btn-xs btn-primary" @click="allowAkte(akte)">
+              <span v-if="laufwerkGesperrt(akte)" class="text-error">Laufwerkzugriff gesperrt</span>
+              <button v-else-if="akte.permission && akte.permission !== 'granted'" class="btn btn-xs btn-primary" @click="allowAkte(akte)">
                 Zugriff erlauben
               </button>
               <span v-else-if="akte.reading" class="flex items-center gap-1 opacity-70">
@@ -342,10 +355,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
             <div class="flex gap-1">
               <button
                 class="btn btn-ghost btn-xs"
-                :disabled="akte.reading || akte.permission !== 'granted'"
+                :disabled="akte.reading || akte.permission !== 'granted' || laufwerkGesperrt(akte)"
                 @click="readAkte(akte, true)"
               >Neu einlesen</button>
-              <button v-if="!akte.temporary && !akte.copy" class="btn btn-ghost btn-xs" @click="replace(akte, isZip(akte.handle) ? 'zip' : 'ordner')">
+              <button v-if="!akte.temporary && !akte.copy && laufwerke.an" class="btn btn-ghost btn-xs" @click="replace(akte, isZip(akte.handle) ? 'zip' : 'ordner')">
                 {{ isZip(akte.handle) ? 'Andere ZIP' : 'Anderer Ordner' }}
               </button>
               <button

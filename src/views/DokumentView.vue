@@ -3,7 +3,7 @@
 import { computed, nextTick, onActivated, onDeactivated, onMounted, onUnmounted, reactive, ref, watch } from 'vue';
 import { ClipboardDocumentIcon, DocumentTextIcon, XMarkIcon } from '@heroicons/vue/24/outline';
 import DocBlocks from '../components/DocBlocks.vue';
-import { activeAkte, addBeispielAkte, akten, setActive } from '../akten/aktenStore.js';
+import { activeAkte, addBeispielAkte, akten, laufwerkGesperrt, setActive } from '../akten/aktenStore.js';
 import { showBeleg } from '../akten/belegViewer.js';
 import { closeDokument, dokument, openBeispiel, openClipboard, openDocx } from '../docx/dokument.js';
 import { findStellen, kontext, segment, stellenStatus } from '../docx/belege.js';
@@ -343,7 +343,10 @@ onUnmounted(() => listen(false));
               Keine Akte verknüpft.
               <button class="link" @click="emit('navigate', 'akten')">Akte verknüpfen</button>
             </p>
-            <p v-if="akte && !akte.index" class="text-xs text-warning">
+            <p v-if="akte && laufwerkGesperrt(akte)" class="text-xs text-error">
+              Laufwerkzugriff gesperrt (oben «Laufwerke»): Die Stellen werden nicht geprüft und öffnen nicht.
+            </p>
+            <p v-else-if="akte && !akte.index" class="text-xs text-warning">
               Akte noch nicht eingelesen (unter «Akten» Zugriff erlauben). Die Stellen werden noch nicht geprüft.
             </p>
             <p class="text-xs opacity-70">

@@ -1,7 +1,8 @@
 <script setup>
 import { computed, onUnmounted, ref } from 'vue';
-import { GlobeAltIcon, LockClosedIcon } from '@heroicons/vue/24/outline';
+import { GlobeAltIcon, LockClosedIcon, ServerStackIcon } from '@heroicons/vue/24/outline';
 import { connection, DEFAULT_MINUTES, setMode } from '../net/connection.js';
+import { laufwerke, setLaufwerke } from '../akten/aktenStore.js';
 
 const dialog = ref(null);
 const minutes = ref(DEFAULT_MINUTES);
@@ -42,13 +43,25 @@ async function disconnect() {
     <div
       v-if="!connected"
       class="badge badge-success gap-1 py-3"
-      title="Die App stellt keine Internetverbindung her. Alles läuft in diesem Browser."
+      title="Lokal: Die App stellt keine Internetverbindung her. Ordner und ZIP-Dateien auf diesem Rechner und auf Netzlaufwerken im Intranet (z. B. K:\) bleiben trotzdem lesbar – sie kommen über das Betriebssystem, nicht aus dem Internet. Sperren lässt sich das mit «Laufwerke»."
     >
       <LockClosedIcon class="size-4" /> Lokal
     </div>
     <div v-else class="badge badge-warning gap-1 py-3" title="Die App darf ein Update laden.">
       <GlobeAltIcon class="size-4" /> Verbunden · {{ remaining }}
     </div>
+
+    <button
+      class="btn btn-sm gap-1"
+      :class="laufwerke.an ? 'btn-ghost' : 'btn-error btn-soft'"
+      :aria-pressed="laufwerke.an"
+      :title="laufwerke.an
+        ? 'Laufwerke an: Die App liest verknüpfte Ordner und ZIP-Dateien auf diesem Rechner und auf Netzlaufwerken im Intranet (über das Betriebssystem, kein Internet). Klicken, um diesen Zugriff zu sperren.'
+        : 'Laufwerke gesperrt: Die App liest keine Ordner und ZIP-Dateien, weder lokal noch auf Netzlaufwerken. Es gehen nur Kopien im App-Speicher und die Beispielakte. Klicken, um den Zugriff wieder zu erlauben.'"
+      @click="setLaufwerke(!laufwerke.an)"
+    >
+      <ServerStackIcon class="size-4" /> {{ laufwerke.an ? 'Laufwerke an' : 'Laufwerke gesperrt' }}
+    </button>
 
     <button v-if="!connected" class="btn btn-sm" :disabled="unavailable" @click="dialog.showModal()">
       Internetverbindung herstellen
@@ -61,7 +74,12 @@ async function disconnect() {
         <p class="mt-3 text-sm">Im Modus <strong>Verbunden</strong> darf die App:</p>
         <ul class="mt-1 list-disc pl-5 text-sm">
           <li>nach einer neuen App-Version suchen und sie laden, wenn du das willst (Seite <em>Programmupdate</em>).</li>
+          <li>die Verzeichnisse von Onlinekommentar und Glossagens laden, wenn du Kommentare suchst.</li>
         </ul>
+        <p class="mt-3 text-sm">
+          Der Zugriff auf Ordner und ZIP-Dateien (auch auf Netzlaufwerken im Intranet) hängt nicht davon ab; er läuft
+          über das Betriebssystem und lässt sich mit «Laufwerke» separat sperren.
+        </p>
         <p class="mt-3 text-sm">
           Akten und Dokumente verlassen den Browser nie. Die App sendet keine Daten, sie ruft nur ab.
           Jede Verbindung erscheint im Verbindungsprotokoll.

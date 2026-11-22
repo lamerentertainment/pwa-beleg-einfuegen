@@ -3,7 +3,7 @@
 // Inhalt der App, damit weitere Belegstellen angeklickt werden können, während sie offen bleibt.
 // Grundlage: iusable_anonymization src/components/BelegViewer.vue.
 import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
-import { akten, getAkte } from '../akten/aktenStore.js';
+import { akten, getAkte, setLaufwerke } from '../akten/aktenStore.js';
 import { belegViewer as v, closeBeleg, retryBeleg, showBeleg } from '../akten/belegViewer.js';
 import { belegLink } from '../akten/namen.js';
 import { eintragLabel, findEintrag } from '../akten/aktenverzeichnis.js';
@@ -159,6 +159,13 @@ onBeforeUnmount(() => {
           «{{ v.text }}» ist keine Belegstelle. Beispiele: pag. 10.1.7, 3.1.205, R3B4, Reg. 4 Bel. 5
         </p>
         <p v-else-if="v.status === 'unsupported'">Der Zugriff auf Akten geht nur in Chrome oder Edge.</p>
+        <template v-else-if="v.status === 'laufwerkGesperrt'">
+          <p>
+            Der Zugriff auf Laufwerke ist gesperrt. Die Akte «{{ akte?.name }}» liegt in einem Ordner bzw. einer ZIP-Datei
+            (lokal oder auf einem Netzlaufwerk) und wird deshalb nicht gelesen. Nur Kopien im App-Speicher sind verfügbar.
+          </p>
+          <button class="btn btn-sm btn-primary" @click="setLaufwerke(true).then(() => retryBeleg())">Zugriff auf Laufwerke erlauben</button>
+        </template>
         <p v-else-if="v.status === 'noAkte'">
           Noch keine Akte verknüpft. Wähle links unter «Akten» einen Ordner oder eine ZIP-Datei.
         </p>

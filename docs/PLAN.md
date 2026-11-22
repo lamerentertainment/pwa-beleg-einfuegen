@@ -106,6 +106,13 @@ weitere Klicks zur nächsten Fundstelle; Klick auf den Beleg öffnet die Aktense
 zeigt unter jedem Beleg jede Fundstelle mit wenigen Wörtern davor und danach (doppelt zitiert =
 zwei Zeilen; anklickbar). Die App nutzt die ganze Fensterbreite.
 
+**Laufwerke an/gesperrt** (0.11.0, Knopf oben neben «Lokal», standardmässig an, gemerkt): «Lokal» heisst
+kein Internet; Ordner/ZIP auf diesem Rechner und auf Netzlaufwerken im Intranet liest der Browser über
+das Betriebssystem (der Torwächter sieht das nicht). Gesperrt: keine verknüpfte Akte wird gelesen
+(Index und Verzeichnis vergessen, Viewer meldet «laufwerkGesperrt», Verknüpfen aus); Kopien im
+App-Speicher und die Beispielakte gehen weiter. Ob ein Ordner auf einem Netzlaufwerk liegt, verrät
+der Browser nicht – deshalb gilt die Sperre für alle verknüpften Ordner und ZIP-Dateien.
+
 **Kopie im App-Speicher** (0.7.0, Option beim Verknüpfen, nicht voreingestellt und nicht gemerkt):
 für Akten auf Netzlaufwerken. Die PDF eines Ordners (mit Unterordnern) bzw. die ZIP-Datei werden ins
 Origin Private File System kopiert (`navigator.storage.persist()` erbeten); die Akte zeigt danach auf

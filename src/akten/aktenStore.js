@@ -65,6 +65,50 @@ function save(akte) {
  * @property {string|null} error
  */
 
+// --- Zugriff auf Laufwerke ------------------------------------------------------------------
+//
+// «Lokal» heisst: kein Internet. Ordner und ZIP-Dateien auf diesem Rechner und auf Netzlaufwerken
+// im Intranet liest der Browser über das Betriebssystem, nicht über das Netz der App; der
+// Torwächter sieht diese Zugriffe nicht. Wer auch das nicht will, sperrt sie hier: Dann gehen nur
+// noch Kopien im App-Speicher und die Beispielakte. Ob ein Ordner auf einem Netzlaufwerk liegt,
+// verrät der Browser nicht; gesperrt werden deshalb alle verknüpften Ordner und ZIP-Dateien.
+
+const LAUFWERKE_KEY = 'akten.laufwerke';
+
+function readLaufwerke() {
+    try {
+        return localStorage.getItem(LAUFWERKE_KEY) !== 'gesperrt';
+    } catch {
+        return true;
+    }
+}
+
+export const laufwerke = reactive({ an: readLaufwerke() });
+
+/** Akte liegt auf einem Laufwerk (nicht im App-Speicher) und der Zugriff ist gesperrt. */
+export const laufwerkGesperrt = akte => !laufwerke.an && !!akte && !akte.copy && !akte.temporary;
+
+/** Zugriff auf Laufwerke an- oder abstellen (gemerkt). */
+export async function setLaufwerke(an) {
+    laufwerke.an = an;
+    try {
+        localStorage.setItem(LAUFWERKE_KEY, an ? 'an' : 'gesperrt');
+    } catch {
+        // gilt bis zum Neuladen
+    }
+    for (const akte of akten.list) {
+        if (akte.copy || akte.temporary) continue;
+        if (!an) {
+            // Eingelesenes vergessen: nichts mehr aus dem Laufwerk anzeigen oder öffnen
+            Object.assign(akte, { index: null, verzeichnis: undefined, error: null });
+            indexes.delete(akte.id);
+        } else {
+            akte.permission = await permission(akte.handle).catch(() => 'prompt');
+            if (akte.permission === 'granted') await readAkte(akte);
+        }
+    }
+}
+
 export const akten = reactive({
     supported: typeof window !== 'undefined' && 'showDirectoryPicker' in window,
     loaded: false,
@@ -127,6 +171,7 @@ export async function loadAkten() {
     setActive(readActive());
     akten.loaded = true;
     await Promise.all(akten.list.map(async akte => {
+        if (laufwerkGesperrt(akte)) return;
         akte.permission = await permission(akte.handle).catch(() => 'prompt');
         if (akte.permission === 'granted') await readAkte(akte);
     }));
@@ -139,6 +184,9 @@ export function isZip(handle) {
 }
 
 async function pick(kind) {
+    if (!laufwerke.an) {
+        throw new Error('Der Zugriff auf Laufwerke ist gesperrt (oben «Laufwerke»). Zum Verknüpfen oder Kopieren zuerst wieder erlauben.');
+    }
     if (kind === 'zip') {
         const [handle] = await window.showOpenFilePicker({
             id: 'akten',
@@ -356,6 +404,7 @@ export async function permission(handle, request = false) {
 /** Erlaubnis erfragen (aus einem Klick) und die Akte einlesen. */
 export async function allowAkte(akte) {
     akte.error = null;
+    if (laufwerkGesperrt(akte)) return;
     try {
         akte.permission = await permission(akte.handle, true);
         if (akte.permission === 'granted') await readAkte(akte);
@@ -422,6 +471,7 @@ async function indexOf(akte, refresh = false) {
 
 /** Akte (neu) einlesen; Fehler landen in `akte.error`. */
 export async function readAkte(akte, refresh = false) {
+    if (laufwerkGesperrt(akte)) return;
     akte.reading = true;
     akte.error = null;
     try {
@@ -451,6 +501,7 @@ export async function locateBeleg(akte, text, { request = false, refresh = false
     if (!beleg) return { status: 'notABeleg' };
     if (!akten.supported) return { status: 'unsupported', beleg };
     if (!akte) return { status: 'noAkte', beleg };
+    if (laufwerkGesperrt(akte)) return { status: 'laufwerkGesperrt', beleg };
     // Ohne Klick wirft requestPermission (SecurityError): dann mit einem Knopf fragen
     akte.permission = await permission(akte.handle, request).catch(() => 'prompt');
     if (akte.permission !== 'granted') return { status: 'needsPermission', beleg };
