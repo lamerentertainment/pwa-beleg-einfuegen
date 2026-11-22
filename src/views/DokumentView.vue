@@ -6,7 +6,7 @@ import DocBlocks from '../components/DocBlocks.vue';
 import { activeAkte, addBeispielAkte, akten, setActive } from '../akten/aktenStore.js';
 import { showBeleg } from '../akten/belegViewer.js';
 import { closeDokument, dokument, openBeispiel, openClipboard, openDocx } from '../docx/dokument.js';
-import { findStellen, segment, stellenStatus } from '../docx/belege.js';
+import { findStellen, kontext, segment, stellenStatus } from '../docx/belege.js';
 import { eintragLabel, findEintrag } from '../akten/aktenverzeichnis.js';
 
 const emit = defineEmits(['navigate']);
@@ -53,21 +53,6 @@ const belegliste = computed(() => {
     const key = b => `${b.series.startsWith('reg') ? 1 : 0} ${b.series.replace(/\d+/g, d => d.padStart(5, '0'))} ${String(b.n).padStart(6, '0')}`;
     return [...byLabel.values()].sort((a, b) => key(a.beleg).localeCompare(key(b.beleg)));
 });
-
-// Vorschau: wenige Wörter vor und nach der Stelle
-const KONTEXT_WOERTER = 6;
-function kontext(text, hit) {
-    const flat = s => s.replace(/[\s\u00a0]+/g, ' ');
-    const before = flat(text.slice(0, hit.start)).split(' ');
-    const after = flat(text.slice(hit.end)).split(' ');
-    const vor = before.slice(-KONTEXT_WOERTER - 1).join(' ');
-    const nach = after.slice(0, KONTEXT_WOERTER + 1).join(' ');
-    return {
-        vor: (before.length > KONTEXT_WOERTER + 1 ? '… ' : '') + vor.trimStart(),
-        stelle: flat(text.slice(hit.start, hit.end)),
-        nach: nach.trimEnd() + (after.length > KONTEXT_WOERTER + 1 ? ' …' : ''),
-    };
-}
 
 const vorschau = ref(readPref('dok.vorschau') === '1');
 watch(vorschau, on => writePref('dok.vorschau', on ? '1' : '0'));

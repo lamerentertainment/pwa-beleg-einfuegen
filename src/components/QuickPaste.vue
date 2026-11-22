@@ -8,7 +8,7 @@ import { XMarkIcon } from '@heroicons/vue/24/outline';
 import { activeAkte, akten } from '../akten/aktenStore.js';
 import { belegViewer, showBeleg } from '../akten/belegViewer.js';
 import { parseEingabe } from '../akten/namen.js';
-import { findStellen, stellenStatus } from '../docx/belege.js';
+import { findStellen, kontext, stellenStatus } from '../docx/belege.js';
 import { openClipboard } from '../docx/dokument.js';
 
 const emit = defineEmits(['navigate']);
@@ -17,13 +17,21 @@ const pasted = ref(null); // {html, text} der letzten Ablage
 const hint = ref('');
 const akte = computed(() => activeAkte());
 
+// Alle Fundstellen im eingefügten Text (Leerraum vereinheitlicht)
+const flatText = computed(() => (pasted.value?.text ?? '').replace(/[\s ]+/g, ' ').trim());
+const hits = computed(() => findStellen(flatText.value));
+
 // Gefundene Belegstellen, je Beleg einmal, in Textreihenfolge
 const stellen = computed(() => {
-    const text = pasted.value?.text ?? '';
     const seen = new Set();
-    return findStellen(text.replace(/[\s ]+/g, ' '))
-        .map(hit => hit.beleg)
-        .filter(b => !seen.has(b.label) && seen.add(b.label));
+    return hits.value.map(hit => hit.beleg).filter(b => !seen.has(b.label) && seen.add(b.label));
+});
+
+// Wie die geöffnete Belegstelle im Text steht (bei mehrfacher Nennung jede Stelle)
+const umgebung = computed(() => {
+    const label = belegViewer.open ? belegViewer.beleg?.label : null;
+    if (!label || flatText.value.length <= 30) return [];
+    return hits.value.filter(h => h.beleg.label === label).map(h => kontext(flatText.value, h, 12));
 });
 
 const status = beleg => stellenStatus(akte.value?.index ?? null, beleg);
@@ -91,7 +99,7 @@ function clear() {
     </label>
 
     <div
-      v-if="pasted && (stellen.length > 1 || hint || pasted.text.length > 80)"
+      v-if="pasted && (stellen.length > 1 || hint || flatText.length > 30)"
       class="absolute inset-x-0 top-full z-30 mt-1 min-w-64 space-y-2 rounded-box border border-base-300 bg-base-100 p-2 text-sm shadow-lg"
     >
       <p v-if="hint" class="text-xs opacity-70">{{ hint }}</p>
@@ -103,6 +111,9 @@ function clear() {
           :class="[`beleg-${status(b)}`, { 'outline outline-2 outline-primary': isOpen(b) }]"
           @click="open(b)"
         >{{ b.label }}</button>
+      </div>
+      <div v-if="umgebung.length" class="space-y-1 border-l-2 border-primary/50 pl-2 text-xs leading-snug">
+        <p v-for="(u, i) in umgebung" :key="i">{{ u.vor }}<mark class="rounded bg-primary/15 px-0.5 font-semibold text-inherit">{{ u.stelle }}</mark>{{ u.nach }}</p>
       </div>
       <div class="flex gap-1">
         <button class="btn btn-ghost btn-xs" @click="alsDokument">Als Dokument zeigen</button>

@@ -56,3 +56,22 @@ export function stellenStatus(index, beleg) {
     if (!index) return 'unbekannt';
     return findBeleg(index, beleg) ? 'ok' : 'fehlt';
 }
+
+/**
+ * Umgebung einer Stelle für eine Vorschau: wenige Wörter davor und danach.
+ * @param {string} text
+ * @param {{start: number, end: number}} hit
+ * @returns {{vor: string, stelle: string, nach: string}} mit «…», wo gekürzt ist
+ */
+export function kontext(text, hit, woerter = 6) {
+    const flat = s => s.replace(/[\s\u00a0]+/g, ' ');
+    const before = flat(text.slice(0, hit.start)).split(' ');
+    const after = flat(text.slice(hit.end)).split(' ');
+    const vor = before.slice(-woerter - 1).join(' ');
+    const nach = after.slice(0, woerter + 1).join(' ');
+    return {
+        vor: (before.length > woerter + 1 ? '… ' : '') + vor.trimStart(),
+        stelle: flat(text.slice(hit.start, hit.end)),
+        nach: nach.trimEnd() + (after.length > woerter + 1 ? ' …' : ''),
+    };
+}
