@@ -6,7 +6,7 @@ import DocBlocks from '../components/DocBlocks.vue';
 import TocTree from '../components/TocTree.vue';
 import { activeAkte, addBeispielAkte, akten, laufwerkGesperrt, setActive } from '../akten/aktenStore.js';
 import { showBeleg } from '../akten/belegViewer.js';
-import { closeDokument, dokument, hasClipboardText, isDocx, isPdf, openBeispiel, openClipboard, openFile } from '../docx/dokument.js';
+import { closeDokument, dokument, hasClipboardText, isDocx, isPdf, OCR_URL, openBeispiel, openClipboard, openFile } from '../docx/dokument.js';
 import { findStellen, kontext, segment, stellenStatus } from '../docx/belege.js';
 import { eintragLabel, findEintrag } from '../akten/aktenverzeichnis.js';
 import { findCitationHits } from '../zitate/citations.js';
@@ -376,6 +376,15 @@ onUnmounted(() => listen(false));
         </button>
         <p v-if="pasteError" class="text-sm text-warning">{{ pasteError }}</p>
         <p v-if="dokument.error" class="text-sm text-error">{{ dokument.error }}</p>
+        <a
+          v-if="dokument.errorScan"
+          :href="OCR_URL"
+          target="_blank"
+          rel="noopener noreferrer"
+          class="btn btn-sm"
+          title="«PDF einfügen» erkennt den Text gescannter PDF – ebenfalls lokal im Browser (neuer Tab)"
+          @click.stop
+        >Texterkennung auf pdf.einfuegen.ch öffnen</a>
       </div>
 
       <div class="flex flex-wrap items-center gap-2 text-sm">
@@ -387,7 +396,8 @@ onUnmounted(() => listen(false));
         «pag. 10.1.7 f.», «act. 3.1.4 ff.» oder «Reg. 4 Bel. 5 Ziff. 8» werden markiert; ein Klick zeigt die
         Aktenseite rechts daneben. Der Text bleibt in diesem Browser und wird beim Schliessen vergessen.
         Word- und PDF-Dateien lassen sich auch hierher ziehen; aus einer PDF wird nur der Text gelesen (ohne Farben und
-        Fussnoten, gescannte PDF ohne Texterkennung gehen nicht). Das Beispiel ist ein erfundenes Zirkulationsblatt mit
+        Fussnoten; gescannte PDF zuerst auf <a :href="OCR_URL" target="_blank" rel="noopener noreferrer" class="link">pdf.einfuegen.ch</a>
+        in Text umwandeln). Das Beispiel ist ein erfundenes Zirkulationsblatt mit
         passender Beispielakte.
       </p>
     </section>
@@ -438,7 +448,10 @@ onUnmounted(() => listen(false));
               <button class="btn btn-ghost btn-xs" title="Oder Ctrl+V" @click="pasteButton"><ClipboardDocumentIcon class="size-4" /> Neu einfügen</button>
               <button class="btn btn-ghost btn-xs" title="Word-Datei (.docx) oder PDF öffnen" @click="pickFile">Datei öffnen</button>
             </div>
-            <p v-if="dokument.error" class="text-xs text-error">{{ dokument.error }}</p>
+            <p v-if="dokument.error" class="text-xs text-error">
+              {{ dokument.error }}
+              <a v-if="dokument.errorScan" :href="OCR_URL" target="_blank" rel="noopener noreferrer" class="link">pdf.einfuegen.ch öffnen</a>
+            </p>
           </div>
         </section>
 

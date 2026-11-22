@@ -166,8 +166,10 @@ export async function readPdf(blob, onPage) {
             pages.push(pageLines((await page.getTextContent()).items));
         }
         if (!pages.some(lines => lines.length)) {
-            throw new DocxError('Diese PDF enthält keinen Text (vermutlich gescannt). Zuerst eine Texterkennung (OCR) machen, '
-                + 'z. B. mit «PDF einfügen», und den Text dann hier einfügen.');
+            const err = new DocxError('Diese PDF enthält nur Bilder der Seiten (gescannt), keinen Text. Zuerst eine '
+                + 'Texterkennung (OCR) machen, z. B. auf pdf.einfuegen.ch, und den erkannten Text dann hier einfügen.');
+            err.scan = true;
+            throw err;
         }
         return pdfDocumentFromLines(pages);
     } finally {

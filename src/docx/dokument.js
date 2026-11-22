@@ -16,7 +16,12 @@ export const dokument = reactive({
     /** Was gerade läuft (Anzeige während loading) */
     loadingText: '',
     error: '',
+    /** Fehler war eine gescannte PDF ohne Text (dann Hinweis auf pdf.einfuegen.ch) */
+    errorScan: false,
 });
+
+/** Texterkennung für gescannte PDF (PDF einfügen, eigene App) */
+export const OCR_URL = 'https://pdf.einfuegen.ch';
 
 // Einen Frame zeichnen lassen, bevor gerechnet wird: sonst bleibt der Bildschirm stehen, bis alles
 // fertig ist, und die App wirkt abgestürzt.
@@ -27,7 +32,7 @@ let current = 0;
 /** Öffnet eine .docx-Datei (File/Blob). */
 export async function openDocx(file, name = file.name) {
     const call = ++current;
-    Object.assign(dokument, { loading: true, loadingText: 'Dokument wird gelesen …', error: '' });
+    Object.assign(dokument, { loading: true, loadingText: 'Dokument wird gelesen …', error: '', errorScan: false });
     try {
         const doc = await readDocx(file);
         if (call !== current) return;
@@ -44,7 +49,7 @@ export async function openDocx(file, name = file.name) {
 /** Öffnet eine PDF-Datei (nur ihre Textebene; gescannte PDF ohne Text werden gemeldet). */
 export async function openPdf(file, name = file.name) {
     const call = ++current;
-    Object.assign(dokument, { loading: true, loadingText: 'PDF wird gelesen …', error: '' });
+    Object.assign(dokument, { loading: true, loadingText: 'PDF wird gelesen …', error: '', errorScan: false });
     try {
         const doc = await readPdf(file, (page, pages) => {
             if (call === current && pages > 3) dokument.loadingText = `PDF wird gelesen … Seite ${page} von ${pages}`;
@@ -54,6 +59,7 @@ export async function openPdf(file, name = file.name) {
     } catch (err) {
         if (call !== current) return;
         dokument.error = err.name === 'DocxError' ? err.message : `Die PDF konnte nicht gelesen werden: ${err.message}`;
+        dokument.errorScan = !!err.scan;
         console.warn('[dokument]', err);
     } finally {
         if (call === current) dokument.loading = false;
@@ -76,7 +82,7 @@ export function openText(text) {
     current++;
     const doc = textDocument(text);
     if (!doc.paragraphs.length) return;
-    Object.assign(dokument, { name: 'Eingefügter Text', source: 'text', doc: markRaw(doc), loading: false, error: '' });
+    Object.assign(dokument, { name: 'Eingefügter Text', source: 'text', doc: markRaw(doc), loading: false, error: '', errorScan: false });
 }
 
 /** Enthält die Zwischenablage etwas, das sich anzeigen lässt? (schnell, ohne zu lesen) */
@@ -106,7 +112,7 @@ export async function openClipboard({ html = '', text = '' }) {
         try {
             const doc = readHtml(html);
             if (doc.paragraphs.some(p => p.text.trim())) {
-                Object.assign(dokument, { name: 'Eingefügter Text', source: 'html', doc: markRaw(doc), loading: false, error: '' });
+                Object.assign(dokument, { name: 'Eingefügter Text', source: 'html', doc: markRaw(doc), loading: false, error: '', errorScan: false });
                 return true;
             }
         } catch (err) {
@@ -118,7 +124,7 @@ export async function openClipboard({ html = '', text = '' }) {
         dokument.loading = false;
         return false;
     }
-    Object.assign(dokument, { name: 'Eingefügter Text', source: 'text', doc: markRaw(doc), loading: false, error: '' });
+    Object.assign(dokument, { name: 'Eingefügter Text', source: 'text', doc: markRaw(doc), loading: false, error: '', errorScan: false });
     return true;
 }
 
@@ -134,5 +140,5 @@ export async function openBeispiel() {
 
 export function closeDokument() {
     current++;
-    Object.assign(dokument, { name: '', source: null, doc: null, loading: false, error: '' });
+    Object.assign(dokument, { name: '', source: null, doc: null, loading: false, error: '', errorScan: false });
 }
