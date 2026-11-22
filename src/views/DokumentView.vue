@@ -39,12 +39,13 @@ const status = hit => (hit.beleg ? stellenStatus(akte.value?.index ?? null, hit.
 
 // Fundstellen im ganzen Dokument, je einmal mit Anzahl, in der Reihenfolge des Textes
 const fundstellen = computed(() => {
+    const paras = new Map((doc.value?.paragraphs ?? []).map(p => [p.id, p]));
     const byLabel = new Map();
     for (const [id, { hits }] of Object.entries(marks.value)) {
         hits.forEach((hit, i) => {
             if (!hit.url) return;
-            const entry = byLabel.get(hit.label) ?? { ...hit, keys: [] };
-            entry.keys.push(`${id}:${i}`);
+            const entry = byLabel.get(hit.label) ?? { ...hit, stellen: [] };
+            entry.stellen.push({ key: `${id}:${i}`, note: Boolean(paras.get(id)?.note), ...kontext(paras.get(id)?.text ?? '', hit) });
             byLabel.set(hit.label, entry);
         });
     }
@@ -81,6 +82,8 @@ const belegliste = computed(() => {
 
 const vorschau = ref(readPref('dok.vorschau') === '1');
 watch(vorschau, on => writePref('dok.vorschau', on ? '1' : '0'));
+const vorschauZitate = ref(readPref('dok.vorschauZitate') === '1');
+watch(vorschauZitate, on => writePref('dok.vorschauZitate', on ? '1' : '0'));
 function readPref(key) {
     try { return localStorage.getItem(key); } catch { return null; }
 }
@@ -91,8 +94,9 @@ function writePref(key, value) {
 // Klick auf die Zeile: zur nächsten Fundstelle springen (beim nächsten Klick zur übernächsten)
 const cursor = new Map();
 function nextStelle(entry) {
-    const i = cursor.get(entry.beleg.label) ?? 0;
-    cursor.set(entry.beleg.label, (i + 1) % entry.stellen.length);
+    const label = entry.beleg?.label ?? entry.label;
+    const i = cursor.get(label) ?? 0;
+    cursor.set(label, (i + 1) % entry.stellen.length);
     gotoStelle(entry.stellen[i].key);
 }
 
@@ -386,18 +390,36 @@ onUnmounted(() => listen(false));
         </section>
         <section v-if="fundstellen.length" class="card bg-base-100 shadow-sm">
           <details class="card-body gap-1 p-4 text-sm">
-            <summary class="mb-1 cursor-pointer select-none font-semibold">Fundstellen <span class="font-normal opacity-60">({{ fundstellenCount }})</span></summary>
+            <summary class="mb-1 cursor-pointer select-none">
+              <span class="font-semibold">Fundstellen</span> <span class="opacity-60">({{ fundstellenCount }})</span>
+              <label class="float-right mt-0.5 flex cursor-pointer items-center gap-1 text-xs opacity-80" title="Unter jeder Fundstelle die Textstellen zeigen, an denen sie vorkommt" @click.stop>
+                <input v-model="vorschauZitate" type="checkbox" class="toggle toggle-xs" /> Vorschau
+              </label>
+            </summary>
             <p class="mb-1 text-xs opacity-70">
               Automatisch erkannt, auch im Text unterstrichen. Ein Klick öffnet die Fundstelle im Internet (neuer Tab);
               übertragen wird nur sie, nicht der Text.
             </p>
             <div v-for="group in fundstellen" :key="group.title" class="mb-2">
               <div class="text-xs font-medium opacity-70">{{ group.title }} <span class="font-normal">({{ group.site }})</span></div>
-              <div v-for="z in group.items" :key="z.label" class="flex items-center gap-2">
-                <a class="zitat truncate" :href="z.url" target="_blank" rel="noopener noreferrer" :title="`${z.label} – öffnet ${group.site} (neuer Tab)`">{{ z.label }}</a>
-                <button class="ml-auto text-xs opacity-60 hover:underline" title="Stelle im Text zeigen" @click="gotoStelle(z.keys[0])">
-                  {{ z.keys.length > 1 ? `${z.keys.length}×` : '↧' }}
-                </button>
+              <div v-for="z in group.items" :key="z.label">
+                <div
+                  class="-mx-1 flex cursor-pointer items-center gap-2 rounded px-1 hover:bg-base-200"
+                  :title="z.stellen.length > 1 ? 'Zur nächsten Stelle im Text springen' : 'Zur Stelle im Text springen'"
+                  @click="nextStelle(z)"
+                >
+                  <a class="zitat truncate" :href="z.url" target="_blank" rel="noopener noreferrer" :title="`${z.label} – öffnet ${group.site} (neuer Tab)`" @click.stop>{{ z.label }}</a>
+                  <span class="ml-auto text-xs opacity-60">{{ z.stellen.length > 1 ? `${z.stellen.length}×` : '↧' }}</span>
+                </div>
+                <div v-if="vorschauZitate" class="mb-1 mt-0.5 space-y-0.5">
+                  <button
+                    v-for="st in z.stellen"
+                    :key="st.key"
+                    class="block w-full rounded px-1 text-left text-xs leading-snug opacity-75 hover:bg-base-200 hover:opacity-100"
+                    title="Zu dieser Stelle springen"
+                    @click="gotoStelle(st.key)"
+                  ><span v-if="st.note" class="opacity-60">Fn. </span>{{ st.vor }}<b>{{ st.stelle }}</b>{{ st.nach }}</button>
+                </div>
               </div>
             </div>
           </details>
