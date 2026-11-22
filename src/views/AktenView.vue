@@ -6,6 +6,9 @@ import {
     activeAkte, addAkte, addBeispielAkte, akten, allowAkte, isZip, readAkte, removeAkte, renameAkte, replaceHandle, setActive,
 } from '../akten/aktenStore.js';
 import { showBeleg } from '../akten/belegViewer.js';
+import QuickPaste from '../components/QuickPaste.vue';
+
+const emit = defineEmits(['navigate']);
 
 const query = ref('');
 const queryInput = ref(null);
@@ -90,7 +93,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
     <section class="card bg-base-100 shadow-sm">
       <div class="card-body gap-3">
         <h2 class="card-title">Belegstelle nachschlagen</h2>
-        <form class="flex flex-wrap items-center gap-2" @submit.prevent="open">
+        <div class="flex flex-wrap items-start gap-2">
+        <form class="flex min-w-80 flex-[2] flex-wrap items-center gap-2" @submit.prevent="open">
           <input
             ref="queryInput"
             v-model="query"
@@ -111,9 +115,13 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
           </select>
           <button class="btn btn-primary" :disabled="!query.trim() || !akten.supported">Öffnen</button>
         </form>
+        <QuickPaste v-if="akten.supported" @navigate="emit('navigate', $event)" />
+        </div>
         <p class="text-xs opacity-70">
           Die Seite erscheint rechts. Taste <kbd class="kbd kbd-xs">/</kbd> springt hierher,
           <kbd class="kbd kbd-xs">Esc</kbd> schliesst die Ansicht.
+          In die Schnellablage rechts einen kopierten Absatz einfügen (Ctrl+V): Die erste Belegstelle öffnet
+          sich sofort, die übrigen stehen darunter zum Anklicken.
           <template v-if="active"> Gesucht wird in der Akte «{{ active.name }}».</template>
         </p>
       </div>

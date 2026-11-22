@@ -1,6 +1,6 @@
 # Plan: Beleg einfügen
 
-Stand 22.11.2026 (0.3.1). Lebendes Dokument: Jede Etappe wird beim Abschluss hier nachgeführt.
+Stand 22.11.2026 (0.4.0). Lebendes Dokument: Jede Etappe wird beim Abschluss hier nachgeführt.
 
 ## Ziel
 
@@ -103,6 +103,11 @@ Belegliste (0.3.1): Klick auf die Zeile springt zur Stelle im Text und lässt si
 weitere Klicks zur nächsten Fundstelle; Klick auf den Beleg öffnet die Aktenseite. Schalter «Vorschau»
 zeigt unter jedem Beleg jede Fundstelle mit wenigen Wörtern davor und danach (doppelt zitiert =
 zwei Zeilen; anklickbar). Die App nutzt die ganze Fensterbreite.
+
+**Schnellablage** (0.4.0, Akten › Belegstelle nachschlagen, neben dem Suchfeld): einen kopierten
+Absatz mit Ctrl+V ablegen; die erste Belegstelle öffnet sich sofort im PDF der aktiven Akte, alle
+gefundenen stehen darunter zum Durchklicken (farbig nach Status), «Als Dokument zeigen» öffnet den
+Text im Bereich Dokument. Der Viewer hat zudem «PDF-Programm» (Kopie herunterladen, Seite im Namen).
 
 Offen: Absätze davor/danach aufklappen; Filter nach Register/Beleg.
 
