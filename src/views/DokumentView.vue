@@ -471,7 +471,7 @@ onUnmounted(() => listen(false));
                 :title="z.stellen.length > 1 ? 'Zur nächsten Stelle im Text springen' : 'Zur Stelle im Text springen'"
                 @click="nextStelle(z)"
               >
-                <a class="zitat truncate" :href="z.url" target="_blank" rel="noopener noreferrer" :title="`${z.label} – öffnet ${sec.site} (neuer Tab)`" @click.stop>{{ z.label }}</a>
+                <a class="zitat truncate" :class="z.kind === 'artikel' ? 'zitat-artikel' : 'zitat-urteil'" :href="z.url" target="_blank" rel="noopener noreferrer" :title="`${z.label} – öffnet ${sec.site} (neuer Tab)`" @click.stop>{{ z.label }}</a>
                 <span class="ml-auto text-xs opacity-60">{{ z.stellen.length > 1 ? `${z.stellen.length}×` : '↧' }}</span>
               </div>
               <a

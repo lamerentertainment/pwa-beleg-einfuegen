@@ -74,6 +74,7 @@ const hitOf = (p, i) => props.marks[p.id].hits[i];
           target="_blank"
           rel="noopener noreferrer"
           class="zitat"
+          :class="hitOf(block, group.hit).kind === 'artikel' ? 'zitat-artikel' : 'zitat-urteil'"
           :data-stelle="`${block.id}:${group.hit}`"
           :title="`${hitOf(block, group.hit).label} – öffnet ${hitOf(block, group.hit).kind === 'artikel' ? 'Fedlex' : 'bger.li'} im Internet (neuer Tab)`"
         ><component
