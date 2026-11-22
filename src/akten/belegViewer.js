@@ -63,6 +63,27 @@ export async function showBeleg(akteId, text, { refresh = false } = {}) {
 }
 
 /**
+ * Zeigt eine ganze Datei der Akte ab Seite 1, etwa das Aktenverzeichnis.
+ * @param {string} akteId
+ * @param {{path: string, handle: object}} file
+ * @param {string} label
+ */
+export async function showDatei(akteId, file, label) {
+    const call = ++current;
+    Object.assign(belegViewer, {
+        open: true, status: 'loading', akteId, akteName: '', text: label, label, beleg: null,
+        path: file.path, page: 1, pages: 0, url: '', error: '',
+    });
+    try {
+        const { url } = await belegUrl({ entry: file, page: 1, checkPages: false });
+        if (call === current) Object.assign(belegViewer, { status: 'ok', url });
+    } catch (err) {
+        if (call !== current) return;
+        Object.assign(belegViewer, { status: 'error', error: aktenError(err, file.path) });
+    }
+}
+
+/**
  * Öffnet einen Link (#akte=…&b=…). Ohne Klick kann die Erlaubnis für den Ordner nicht erfragt
  * werden; dann zeigt der Viewer einen Knopf dafür.
  * @param {{akte: string|null, text: string}} link von parseBelegLink

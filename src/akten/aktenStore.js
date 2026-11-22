@@ -8,8 +8,9 @@
 //
 // Grundlage: iusable_anonymization src/utils/aktenOrdner.js (dort eine Akte pro Fall).
 
-import { reactive } from 'vue';
+import { markRaw, reactive } from 'vue';
 import { buildIndex, findBeleg } from './belegstelle.js';
+import { parseVerzeichnis, pdfLines } from './aktenverzeichnis.js';
 import { extractZipEntry, readZipDirectory } from './zipReader.js';
 import { nameFromHandle, parseEingabe, uniqueName } from './namen.js';
 
@@ -315,7 +316,9 @@ async function indexOf(akte, refresh = false) {
     const cached = indexes.get(akte.id);
     if (!refresh && cached && cached.handle === akte.handle
         && (!zipFile || cached.zipModified === zipFile.lastModified)) return cached.index;
-    const index = buildIndex(zipFile ? await listZip(akte.handle, zipFile) : await listFiles(akte.handle));
+    const files = zipFile ? await listZip(akte.handle, zipFile) : await listFiles(akte.handle);
+    const index = buildIndex(files);
+    index.verzeichnisFile = findVerzeichnisFile(files);
     indexes.set(akte.id, { handle: akte.handle, index, zipModified: zipFile?.lastModified });
     return index;
 }
@@ -326,6 +329,7 @@ export async function readAkte(akte, refresh = false) {
     akte.error = null;
     try {
         akte.index = await indexOf(akte, refresh);
+        loadVerzeichnis(akte);
     } catch (err) {
         akte.error = aktenError(err);
         if (err?.name === 'NotAllowedError') akte.permission = 'prompt';
@@ -355,8 +359,51 @@ export async function locateBeleg(akte, text, { request = false, refresh = false
     if (akte.permission !== 'granted') return { status: 'needsPermission', beleg };
     const index = await indexOf(akte, refresh);
     akte.index = index;
+    if (akte.verzeichnis === undefined) loadVerzeichnis(akte);
     const hit = findBeleg(index, beleg);
     return hit ? { status: 'ok', beleg, hit } : { status: 'notFound', beleg };
+}
+
+// --- Aktenverzeichnis ------------------------------------------------------------------------
+
+// «Aktenverzeichnis.pdf», «Akten-Verzeichnis ST 25 999.pdf»; das am wenigsten tief liegende
+function findVerzeichnisFile(files) {
+    const depth = f => f.path.split('/').length;
+    return files
+        .filter(f => /\.pdf$/i.test(f.path) && /akten[\s_-]?verzeichnis/i.test(f.path.split('/').pop()))
+        .sort((a, b) => depth(a) - depth(b) || a.path.length - b.path.length)[0] ?? null;
+}
+
+const verzeichnisse = new Map(); // akte.id → {path, lastModified, value}
+
+/**
+ * Liest das Aktenverzeichnis einer Akte (falls vorhanden) nach `akte.verzeichnis`:
+ * null (keines) oder {status: 'loading'|'ok'|'empty'|'error', path, data?, error?}.
+ */
+export async function loadVerzeichnis(akte) {
+    const file = akte.index?.verzeichnisFile;
+    if (!file) {
+        akte.verzeichnis = null;
+        return;
+    }
+    try {
+        const source = file.handle;
+        const outer = await (source.zip ?? source).getFile();
+        const cached = verzeichnisse.get(akte.id);
+        if (cached?.path === file.path && cached.lastModified === outer.lastModified) {
+            akte.verzeichnis = cached.value;
+            return;
+        }
+        if (akte.verzeichnis?.status !== 'ok') akte.verzeichnis = { status: 'loading', path: file.path };
+        const blob = source.zip ? await extractZipEntry(outer, source.entry, 'application/pdf') : outer;
+        const data = parseVerzeichnis(await pdfLines(blob));
+        const value = { status: data.count ? 'ok' : 'empty', path: file.path, file: markRaw(file), data: markRaw(data) };
+        verzeichnisse.set(akte.id, { path: file.path, lastModified: outer.lastModified, value });
+        akte.verzeichnis = value;
+    } catch (err) {
+        console.warn('[aktenverzeichnis]', err);
+        akte.verzeichnis = { status: 'error', path: file.path, error: aktenError(err, file.path) };
+    }
 }
 
 /** Seitenzahl einer PDF. */

@@ -174,9 +174,12 @@ function pdf(pages) {
     const catalog = add(null);
     const pagesId = add(null);
     const font = add('<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>');
-    const kids = pages.map(({ title, lines }) => {
-        const text = [`BT /F1 28 Tf 72 740 Td (${pdfText(title)}) Tj ET`,
-            ...lines.map((line, i) => `BT /F1 13 Tf 72 ${690 - i * 22} Td (${pdfText(line)}) Tj ET`)].join('\n');
+    const kids = pages.map(({ title, lines, items }) => {
+        const text = items
+            // frei gesetzter Text: [x, y, Grösse, Text]
+            ? items.map(([x, y, size, t]) => `BT /F1 ${size} Tf ${x} ${y} Td (${pdfText(t)}) Tj ET`).join('\n')
+            : [`BT /F1 28 Tf 72 740 Td (${pdfText(title)}) Tj ET`,
+                ...lines.map((line, i) => `BT /F1 13 Tf 72 ${690 - i * 22} Td (${pdfText(line)}) Tj ET`)].join('\n');
         const content = add(`<< /Length ${Buffer.byteLength(text, 'latin1')} >>\nstream\n${text}\nendstream`);
         return add(`<< /Type /Page /Parent ${pagesId} 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 ${font} 0 R >> >> /Contents ${content} 0 R >>`);
     });
@@ -197,7 +200,44 @@ function pdf(pages) {
 const page = (title, ...lines) => ({ title, lines: [...lines, '', 'Beispielakte – alle Angaben erfunden.'] });
 const range = (n, fn) => Array.from({ length: n }, (_, i) => fn(i + 1));
 
+// Aktenverzeichnis wie bei der Staatsanwaltschaft: Spalten Aktenstelle | Datum | Beschreibung,
+// Register und Gruppen als Zwischentitel, lange Beschreibungen umbrochen (erfunden)
+const VERZEICHNIS = [
+    ['Akten-Nr. ST 25 999 / Beispiel', 'Seite 1'],
+    ['AKTEN-VERZEICHNIS'],
+    ['', '20.06.2025'],
+    ['Register 1 Anklage (siehe separater Ordner)'],
+    ['1.1'],
+    ['Register 3 Gutachten'],
+    ['3.1', '', 'Spital Beispielstadt'],
+    ['3.1.1-6', '17.03.2025', 'Arztbericht Spital betr. Untersuchung der Privatklägerin'],
+    ['Register 4 Akten betreffend Privatklägerschaft (siehe R4)'],
+    ['4.1'],
+    ['Register 5 Reserve'],
+    ['5.1'],
+    ['Register 10 Einvernahmen STA / durch die STA delegierte EV /'],
+    ['', '', 'schriftliche Berichte nach Art. 145 StPO'],
+    ['10.1', '', 'Beschuldigter A.'],
+    ['10.1.1-6', '15.03.2025', 'Polizeiliche Einvernahme mit A. als beschuldigte Person, Ziff. 1 – 48'],
+    ['10.1.7-12', '02.05.2025', 'Einvernahme Staatsanwaltschaft mit A. als beschuldigte Person,'],
+    ['', '', 'Ziff. 1 – 65'],
+    ['10.2', '', 'Zeuge D.'],
+    ['10.2.1-3', '09.05.2025', 'Einvernahme Staatsanwaltschaft mit D. als Zeuge'],
+    ['10.3', '', 'Zeugin E.'],
+    ['10.3.1-4', '12.05.2025', 'Einvernahme Staatsanwaltschaft mit E. als Zeugin (fehlt in der Beispielakte)'],
+    ['10.3.4a', '', 'Lesebestätigung'],
+];
+const verzeichnisPage = {
+    items: VERZEICHNIS.flatMap((cols, i) => {
+        const y = 790 - i * 17;
+        if (cols.length === 2 && cols[0].startsWith('Akten-Nr.')) return [[50, y, 9, cols[0]], [500, y, 9, cols[1]]];
+        if (cols.length === 1 && /^(Register|AKTEN)/.test(cols[0])) return [[50, y, cols[0].startsWith('AKTEN') ? 14 : 11, cols[0]]];
+        return cols.map((t, c) => [[50, 140, 215][c], y, 9, t]).filter(it => it[3]);
+    }),
+};
+
 const AKTE = {
+    'Aktenverzeichnis.pdf': [verzeichnisPage],
     '10_Einvernahmen/pag_10_1_1-12 Einvernahmen Beschuldigter.pdf': range(12, n => page(`pag. 10.1.${n}`,
         n <= 6 ? 'Polizeiliche Einvernahme des Beschuldigten, 15.03.2025' : 'Einvernahme Staatsanwaltschaft, 02.05.2025',
         `Seite ${n <= 6 ? n : n - 6}`)),

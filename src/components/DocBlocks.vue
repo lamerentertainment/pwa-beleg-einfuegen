@@ -9,6 +9,8 @@ const props = defineProps({
     marks: { type: Object, required: true },
     /** Index der Stelle → 'ok' | 'fehlt' | 'unbekannt' */
     status: { type: Function, required: true },
+    /** Stelle → Beschreibung aus dem Aktenverzeichnis ('' ohne) */
+    describe: { type: Function, default: () => '' },
 });
 const emit = defineEmits(['beleg', 'note']);
 
@@ -48,7 +50,7 @@ const hitOf = (p, i) => props.marks[p.id].hits[i];
       <tbody>
         <tr v-for="(row, r) in block.rows" :key="r">
           <td v-for="(cell, c) in row.cells" :key="c" :colspan="cell.colSpan" :rowspan="cell.rowSpan">
-            <DocBlocks :blocks="cell.blocks" :marks="marks" :status="status" @beleg="emit('beleg', $event)" @note="emit('note', $event)" />
+            <DocBlocks :blocks="cell.blocks" :marks="marks" :status="status" :describe="describe" @beleg="emit('beleg', $event)" @note="emit('note', $event)" />
           </td>
         </tr>
       </tbody>
@@ -70,7 +72,7 @@ const hitOf = (p, i) => props.marks[p.id].hits[i];
           class="beleg"
           :class="`beleg-${status(hitOf(block, group.hit))}`"
           :data-stelle="`${block.id}:${group.hit}`"
-          :title="`${hitOf(block, group.hit).beleg.label} öffnen`"
+          :title="[hitOf(block, group.hit).beleg.label, describe(hitOf(block, group.hit))].filter(Boolean).join(': ') + ' – öffnen'"
           @click.prevent="emit('beleg', hitOf(block, group.hit))"
         ><component
           :is="vaTag(piece.run.fmt)"

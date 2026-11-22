@@ -6,6 +6,7 @@ import { computed, onBeforeUnmount, onMounted, ref } from 'vue';
 import { akten, getAkte } from '../akten/aktenStore.js';
 import { belegViewer as v, closeBeleg, retryBeleg, showBeleg } from '../akten/belegViewer.js';
 import { belegLink } from '../akten/namen.js';
+import { eintragLabel, findEintrag } from '../akten/aktenverzeichnis.js';
 
 const WIDTH_KEY = 'beleg.viewerWidth';
 const resizing = ref(false);
@@ -21,6 +22,9 @@ function savedWidth() {
 
 const clampWidth = width => Math.round(Math.min(Math.max(width, 360), window.innerWidth - 200));
 v.width = clampWidth(savedWidth() || window.innerWidth * 0.5);
+
+// Beschreibung der Stelle aus dem Aktenverzeichnis («Einvernahme … als beschuldigte Person»)
+const eintrag = computed(() => (akte.value?.verzeichnis?.status === 'ok' ? findEintrag(akte.value.verzeichnis.data, v.beleg) : null));
 
 const pdfSrc = computed(() => `${v.url}#page=${v.page}`);
 const akte = computed(() => getAkte(v.akteId));
@@ -97,6 +101,9 @@ onBeforeUnmount(() => {
           </div>
           <div v-if="v.path" class="truncate text-xs opacity-60" :title="v.path">
             {{ v.path }} · Seite {{ v.page }}
+          </div>
+          <div v-if="eintrag" class="truncate text-xs" :title="`Aktenverzeichnis: ${eintragLabel(eintrag)} ${eintrag.date ?? ''} ${eintrag.text}`">
+            <span class="opacity-60">{{ eintragLabel(eintrag) }}<template v-if="eintrag.date"> · {{ eintrag.date }}</template> · </span>{{ eintrag.text }}
           </div>
         </div>
         <button

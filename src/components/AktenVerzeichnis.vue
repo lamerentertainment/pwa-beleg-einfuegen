@@ -1,0 +1,102 @@
+<script setup>
+// Das Aktenverzeichnis einer Akte (Aktenverzeichnis.pdf im obersten Ordner) als klickbare Liste:
+// Register › Gruppe › Einträge; ein Klick öffnet die erste Seite des Eintrags rechts.
+import { computed, ref, watch } from 'vue';
+import { showBeleg, showDatei } from '../akten/belegViewer.js';
+import { eintragLabel, isEmptyRegister } from '../akten/aktenverzeichnis.js';
+import { stellenStatus } from '../docx/belege.js';
+
+const props = defineProps({
+    akte: { type: Object, required: true },
+});
+
+const filter = ref('');
+const leere = ref(false);
+const v = computed(() => props.akte.verzeichnis);
+watch(() => props.akte.id, () => (filter.value = ''));
+
+const norm = s => String(s ?? '').toLowerCase().replace(/[\s ]+/g, ' ');
+
+const registers = computed(() => {
+    if (v.value?.status !== 'ok') return [];
+    const q = norm(filter.value).trim();
+    const out = [];
+    for (const reg of v.value.data.registers) {
+        if (!q && !leere.value && isEmptyRegister(reg)) continue;
+        const regHit = q && norm(`register ${reg.nr} ${reg.title}`).includes(q);
+        const groups = [];
+        for (const g of reg.groups) {
+            const groupHit = regHit || (q && norm(`${g.nr} ${g.title}`).includes(q));
+            const entries = !q || groupHit ? g.entries
+                : g.entries.filter(e => norm(`${eintragLabel(e)} pag. ${e.from} ${e.date ?? ''} ${e.text}`).includes(q));
+            if (q && !entries.length && !groupHit) continue;
+            if (!q && !leere.value && !entries.length && !g.title) continue;
+            groups.push({ ...g, entries });
+        }
+        if (groups.length || (!q && leere.value)) out.push({ ...reg, groups });
+    }
+    return out;
+});
+
+const shown = computed(() => registers.value.reduce((n, r) => n + r.groups.reduce((m, g) => m + g.entries.length, 0), 0));
+const status = e => (e.beleg ? stellenStatus(props.akte.index ?? null, e.beleg) : 'unbekannt');
+
+function open(e) {
+    if (e.beleg) showBeleg(props.akte.id, e.beleg.label);
+}
+</script>
+
+<template>
+  <section v-if="v" class="card bg-base-100 shadow-sm">
+    <div class="card-body gap-3">
+      <div class="flex flex-wrap items-center gap-2">
+        <h2 class="card-title flex-1">Aktenverzeichnis</h2>
+        <template v-if="v.status === 'ok'">
+          <label class="flex cursor-pointer items-center gap-1 text-xs opacity-80">
+            <input v-model="leere" type="checkbox" class="toggle toggle-xs" /> Leere Register
+          </label>
+          <input v-model="filter" type="search" class="input input-sm w-56" placeholder="Filtern, z. B. Einvernahme" aria-label="Aktenverzeichnis filtern" />
+        </template>
+        <button v-if="v.file" class="btn btn-ghost btn-sm" title="Das Aktenverzeichnis als PDF rechts anzeigen" @click="showDatei(akte.id, v.file, 'Aktenverzeichnis')">PDF</button>
+      </div>
+
+      <p v-if="v.status === 'loading'" class="flex items-center gap-2 text-sm opacity-70">
+        <span class="loading loading-spinner loading-sm" /> «{{ v.path }}» wird gelesen …
+      </p>
+      <p v-else-if="v.status === 'empty'" class="text-sm opacity-80">
+        In «{{ v.path }}» wurden keine Aktenstellen erkannt. Vermutlich ist es gescannt (ohne Textebene) oder anders
+        aufgebaut; mit «PDF» lässt es sich trotzdem ansehen.
+      </p>
+      <p v-else-if="v.status === 'error'" class="text-sm text-error">«{{ v.path }}» konnte nicht gelesen werden: {{ v.error }}</p>
+
+      <template v-else-if="v.status === 'ok'">
+        <p class="text-xs opacity-70">
+          {{ v.data.count }} Aktenstellen aus «{{ v.path }}»<template v-if="filter.trim()">, {{ shown }} passen zum Filter</template>.
+          Ein Klick öffnet die erste Seite rechts; rot = in der Akte nicht gefunden.
+        </p>
+        <p v-if="!registers.length" class="text-sm opacity-60">Nichts gefunden.</p>
+        <details v-for="reg in registers" :key="reg.nr" class="verzeichnis-register" :open="!!filter.trim() || !isEmptyRegister(reg)">
+          <summary class="cursor-pointer select-none py-1 font-semibold">
+            Register {{ reg.nr }} <span class="font-normal opacity-80">{{ reg.title }}</span>
+          </summary>
+          <div v-for="g in reg.groups" :key="g.nr" class="mb-2 ml-4">
+            <div class="text-sm"><span class="font-semibold">{{ g.nr }}</span> <span class="opacity-80">{{ g.title }}</span></div>
+            <button
+              v-for="e in g.entries"
+              :key="e.id"
+              type="button"
+              class="grid w-full grid-cols-[7rem_5.5rem_minmax(0,1fr)] gap-2 rounded px-1 py-0.5 text-left text-sm hover:bg-base-200 disabled:cursor-default"
+              :disabled="!e.beleg"
+              :title="e.beleg ? `pag. ${e.from} öffnen` : ''"
+              @click="open(e)"
+            >
+              <span class="beleg justify-self-start" :class="`beleg-${status(e)}`">{{ eintragLabel(e) }}</span>
+              <span class="opacity-70">{{ e.date }}</span>
+              <span>{{ e.text }}</span>
+            </button>
+          </div>
+        </details>
+      </template>
+    </div>
+  </section>
+</template>

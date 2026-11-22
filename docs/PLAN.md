@@ -1,6 +1,6 @@
 # Plan: Beleg einfügen
 
-Stand 22.11.2026 (0.4.0). Lebendes Dokument: Jede Etappe wird beim Abschluss hier nachgeführt.
+Stand 22.11.2026 (0.5.0). Lebendes Dokument: Jede Etappe wird beim Abschluss hier nachgeführt.
 
 ## Ziel
 
@@ -103,6 +103,14 @@ Belegliste (0.3.1): Klick auf die Zeile springt zur Stelle im Text und lässt si
 weitere Klicks zur nächsten Fundstelle; Klick auf den Beleg öffnet die Aktenseite. Schalter «Vorschau»
 zeigt unter jedem Beleg jede Fundstelle mit wenigen Wörtern davor und danach (doppelt zitiert =
 zwei Zeilen; anklickbar). Die App nutzt die ganze Fensterbreite.
+
+**Aktenverzeichnis** (0.5.0): Liegt in der Akte eine PDF «Aktenverzeichnis» (am wenigsten tief),
+liest [`aktenverzeichnis.js`](../src/akten/aktenverzeichnis.js) deren Textebene mit pdf.js (kein
+OCR) und zerlegt sie in Register › Gruppe › Einträge (Seiten von–bis, Datum, Beschreibung;
+umbrochene Zeilen, «7.2.0a», «41.2.9-»). Unter «Akten» erscheint es als klickbare Liste mit Filter
+(leere Register ausgeblendet), Klick öffnet die erste Seite; rot = Stelle fehlt in der Akte. Die
+Beschreibung erscheint auch im Viewer unter der offenen Stelle und als Tooltip über Belegstellen im
+Dokument. Ein gescanntes Verzeichnis ohne Textebene wird gemeldet; OCR wäre ein eigener Schritt.
 
 **Schnellablage** (0.4.0, Akten › Belegstelle nachschlagen, neben dem Suchfeld): einen kopierten
 Absatz mit Ctrl+V ablegen; die erste Belegstelle öffnet sich sofort im PDF der aktiven Akte, alle

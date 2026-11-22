@@ -7,6 +7,7 @@ import {
 } from '../akten/aktenStore.js';
 import { showBeleg } from '../akten/belegViewer.js';
 import QuickPaste from '../components/QuickPaste.vue';
+import AktenVerzeichnis from '../components/AktenVerzeichnis.vue';
 
 const emit = defineEmits(['navigate']);
 
@@ -126,6 +127,8 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKeydown));
         </p>
       </div>
     </section>
+
+    <AktenVerzeichnis v-if="active" :akte="active" />
 
     <!-- Verknüpfte Akten -->
     <section class="card bg-base-100 shadow-sm">

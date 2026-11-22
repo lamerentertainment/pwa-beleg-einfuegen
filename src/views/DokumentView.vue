@@ -7,6 +7,7 @@ import { activeAkte, addBeispielAkte, akten, setActive } from '../akten/aktenSto
 import { showBeleg } from '../akten/belegViewer.js';
 import { closeDokument, dokument, openBeispiel, openClipboard, openDocx } from '../docx/dokument.js';
 import { findStellen, segment, stellenStatus } from '../docx/belege.js';
+import { eintragLabel, findEintrag } from '../akten/aktenverzeichnis.js';
 
 const emit = defineEmits(['navigate']);
 const fileInput = ref(null);
@@ -30,6 +31,13 @@ const marks = computed(() => {
 });
 
 const status = hit => stellenStatus(akte.value?.index ?? null, hit.beleg);
+
+// Beschreibung aus dem Aktenverzeichnis der Akte (Tooltip über der Stelle)
+function describe(hit) {
+    const v = akte.value?.verzeichnis;
+    const e = v?.status === 'ok' ? findEintrag(v.data, hit.beleg) : null;
+    return e ? `${[eintragLabel(e), e.date, e.text].filter(Boolean).join(' · ')}` : '';
+}
 
 // Alle Belegstellen, je Beleg einmal, in Aktenreihenfolge; dazu jede Fundstelle im Text
 const belegliste = computed(() => {
@@ -372,13 +380,13 @@ onUnmounted(() => listen(false));
         <div v-for="w in doc.warnings" :key="w" class="mb-4 text-xs text-gray-500">{{ w }}</div>
 
         <template v-if="mode === 'ganz'">
-          <DocBlocks :blocks="doc.blocks" :marks="marks" :status="status" @beleg="onBeleg" @note="openNote = $event" />
+          <DocBlocks :blocks="doc.blocks" :marks="marks" :status="status" :describe="describe" @beleg="onBeleg" @note="openNote = $event" />
         </template>
         <template v-else>
           <p v-if="!ausschnitte.length" class="text-gray-500">Keine Absätze mit Belegstellen.</p>
           <section v-for="(a, i) in ausschnitte" :key="i" class="doc-ausschnitt">
             <div v-if="a.label" class="doc-pfad">{{ a.label }}</div>
-            <DocBlocks :blocks="a.blocks" :marks="marks" :status="status" @beleg="onBeleg" @note="openNote = $event" />
+            <DocBlocks :blocks="a.blocks" :marks="marks" :status="status" :describe="describe" @beleg="onBeleg" @note="openNote = $event" />
           </section>
         </template>
 
@@ -386,7 +394,7 @@ onUnmounted(() => listen(false));
           <div v-for="note in notes" :id="`note-${note.key}`" :key="note.key" class="doc-note" :class="{ 'doc-note-open': openNote === note.key }">
             <span class="doc-note-number">{{ note.kind === 'footnote' ? note.number : `(${note.number})` }}</span>
             <div class="min-w-0 flex-1">
-              <DocBlocks :blocks="note.blocks" :marks="marks" :status="status" @beleg="onBeleg" @note="openNote = $event" />
+              <DocBlocks :blocks="note.blocks" :marks="marks" :status="status" :describe="describe" @beleg="onBeleg" @note="openNote = $event" />
             </div>
           </div>
         </section>
@@ -396,7 +404,7 @@ onUnmounted(() => listen(false));
           <div class="flex items-start gap-2">
             <span class="font-semibold">{{ doc.notes.get(openNote).number }}</span>
             <div class="min-w-0 flex-1">
-              <DocBlocks :blocks="doc.notes.get(openNote).blocks" :marks="marks" :status="status" @beleg="onBeleg" />
+              <DocBlocks :blocks="doc.notes.get(openNote).blocks" :marks="marks" :status="status" :describe="describe" @beleg="onBeleg" />
             </div>
             <button class="btn btn-ghost btn-xs btn-square" title="Schliessen" @click="openNote = null"><XMarkIcon class="size-4" /></button>
           </div>
