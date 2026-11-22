@@ -25,6 +25,15 @@ v.width = clampWidth(savedWidth() || window.innerWidth * 0.5);
 const pdfSrc = computed(() => `${v.url}#page=${v.page}`);
 const akte = computed(() => getAkte(v.akteId));
 
+// «Im PDF-Programm»: der Browser kann kein anderes Programm starten und kennt den Pfad der Datei
+// nicht; er kann sie aber herunterladen. Ist in Edge «PDF-Dateien immer extern öffnen» (bzw. in
+// Chrome «PDFs herunterladen») eingestellt, öffnet sich die Kopie gleich im Standardprogramm.
+// Die Seitenzahl steht im Dateinamen, weil sich das Programm nicht auf eine Seite lenken lässt.
+const downloadName = computed(() => {
+    const base = (v.path.split('/').pop() || 'Beleg.pdf').replace(/\.pdf$/i, '');
+    return `${base} (Seite ${v.page}).pdf`;
+});
+
 async function copyLink() {
     if (!v.beleg) return;
     await navigator.clipboard.writeText(belegLink(window.location.origin, akte.value?.name ?? null, v.beleg));
@@ -104,6 +113,13 @@ onBeforeUnmount(() => {
           rel="noopener"
           title="Im PDF-Viewer des Browsers in einem eigenen Tab öffnen"
         >Neuer Tab</a>
+        <a
+          v-if="v.status === 'ok'"
+          class="btn btn-ghost btn-xs"
+          :href="v.url"
+          :download="downloadName"
+          :title="`Als Kopie herunterladen und im PDF-Programm öffnen (z. B. Acrobat). Danach Seite ${v.page} aufschlagen. Damit sich die Kopie gleich öffnet: in Edge unter Einstellungen › Downloads «PDF-Dateien immer extern öffnen» einschalten.`"
+        >PDF-Programm</a>
         <button class="btn btn-ghost btn-xs" title="Schliessen (Esc)" @click="closeBeleg">✕</button>
       </div>
 
