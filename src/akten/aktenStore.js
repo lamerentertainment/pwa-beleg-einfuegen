@@ -10,7 +10,7 @@
 
 import { markRaw, reactive } from 'vue';
 import { buildIndex, findBeleg } from './belegstelle.js';
-import { parseVerzeichnis, pdfLines } from './aktenverzeichnis.js';
+import { findVerzeichnisFiles, mergeVerzeichnisse, pdfLines, readVerzeichnis, selectVerzeichnisse } from './aktenverzeichnis.js';
 import { extractZipEntry, readZipDirectory } from './zipReader.js';
 import { nameFromHandle, parseEingabe, uniqueName } from './namen.js';
 
@@ -464,7 +464,7 @@ async function indexOf(akte, refresh = false) {
         && (!zipFile || cached.zipModified === zipFile.lastModified)) return cached.index;
     const files = zipFile ? await listZip(akte.handle, zipFile) : await listFiles(akte.handle);
     const index = buildIndex(files);
-    index.verzeichnisFile = findVerzeichnisFile(files);
+    index.verzeichnisFiles = findVerzeichnisFiles(files);
     indexes.set(akte.id, { handle: akte.handle, index, zipModified: zipFile?.lastModified });
     return index;
 }
@@ -514,43 +514,49 @@ export async function locateBeleg(akte, text, { request = false, refresh = false
 
 // --- Aktenverzeichnis ------------------------------------------------------------------------
 
-// «Aktenverzeichnis.pdf», «Akten-Verzeichnis ST 25 999.pdf»; das am wenigsten tief liegende
-function findVerzeichnisFile(files) {
-    const depth = f => f.path.split('/').length;
-    return files
-        .filter(f => /\.pdf$/i.test(f.path) && /akten[\s_-]?verzeichnis/i.test(f.path.split('/').pop()))
-        .sort((a, b) => depth(a) - depth(b) || a.path.length - b.path.length)[0] ?? null;
-}
-
-const verzeichnisse = new Map(); // akte.id → {path, lastModified, value}
+const verzeichnisse = new Map(); // akte.id → {key, value}
 
 /**
- * Liest das Aktenverzeichnis einer Akte (falls vorhanden) nach `akte.verzeichnis`:
- * null (keines) oder {status: 'loading'|'ok'|'empty'|'error', path, data?, error?}.
+ * Liest die Aktenverzeichnisse einer Akte (falls vorhanden) nach `akte.verzeichnis`:
+ * null (keines) oder {status: 'loading'|'ok'|'empty'|'error', path, files?, data?, error?}.
+ * `path` nennt die gelesenen Dateien, `files` die verwendeten.
  */
 export async function loadVerzeichnis(akte) {
-    const file = akte.index?.verzeichnisFile;
-    if (!file) {
+    const files = akte.index?.verzeichnisFiles ?? [];
+    if (!files.length) {
         akte.verzeichnis = null;
         return;
     }
+    let path = files.map(f => f.path).join(', ');
     try {
-        const source = file.handle;
-        const outer = await (source.zip ?? source).getFile();
+        const outers = await Promise.all(files.map(f => (f.handle.zip ?? f.handle).getFile()));
+        const key = files.map((f, i) => `${f.path}@${outers[i].lastModified}`).join('|');
         const cached = verzeichnisse.get(akte.id);
-        if (cached?.path === file.path && cached.lastModified === outer.lastModified) {
+        if (cached?.key === key) {
             akte.verzeichnis = cached.value;
             return;
         }
-        if (akte.verzeichnis?.status !== 'ok') akte.verzeichnis = { status: 'loading', path: file.path };
-        const blob = source.zip ? await extractZipEntry(outer, source.entry, 'application/pdf') : outer;
-        const data = parseVerzeichnis(await pdfLines(blob));
-        const value = { status: data.count ? 'ok' : 'empty', path: file.path, file: markRaw(file), data: markRaw(data) };
-        verzeichnisse.set(akte.id, { path: file.path, lastModified: outer.lastModified, value });
+        if (akte.verzeichnis?.status !== 'ok') akte.verzeichnis = { status: 'loading', path };
+        const parts = [];
+        for (const [i, file] of files.entries()) {
+            const source = file.handle;
+            const blob = source.zip ? await extractZipEntry(outers[i], source.entry, 'application/pdf') : outers[i];
+            parts.push(readVerzeichnis(await pdfLines(blob)));
+        }
+        const used = selectVerzeichnisse(parts);
+        const data = mergeVerzeichnisse(used.map(i => parts[i]));
+        if (used.length) path = used.map(i => files[i].path).join(', ');
+        const value = {
+            status: data.count ? 'ok' : 'empty',
+            path,
+            files: markRaw(used.length ? used.map(i => files[i]) : files.slice(0, 1)),
+            data: markRaw(data),
+        };
+        verzeichnisse.set(akte.id, { key, value });
         akte.verzeichnis = value;
     } catch (err) {
         console.warn('[aktenverzeichnis]', err);
-        akte.verzeichnis = { status: 'error', path: file.path, error: aktenError(err, file.path) };
+        akte.verzeichnis = { status: 'error', path, error: aktenError(err, path) };
     }
 }
 

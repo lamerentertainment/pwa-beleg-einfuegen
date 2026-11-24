@@ -25,6 +25,13 @@ Das Repository ist privat. Den Fahrplan beschreibt [`docs/PLAN.md`](docs/PLAN.md
   `pag_10_1_1-12.pdf`, `pag_10_1_7.pdf`, `R2B200ff.pdf`, `R2B200-299.pdf`, `R4.pdf`. Auszüge aus
   PDF-XChange («Seiten 4 bis 5 von R2.pdf») werden übersprungen. Die Übersicht zeigt, welche Datei
   welche Belege enthält und welche Dateien keinem Schema folgen.
+- **Aktenverzeichnis** ([`src/akten/aktenverzeichnis.js`](src/akten/aktenverzeichnis.js)): Liegt eine
+  «Aktenverzeichnis.pdf» in der Akte, erscheint sie als klickbare Liste; ein Klick schlägt die erste Seite
+  des Eintrags auf, und der Viewer zeigt zu jeder Belegstelle die Beschreibung. pag-Akten: das oberste
+  Verzeichnis (Register › Gruppe › `4.1.1-24`). Register/Beleg-Akten (`R4B1-60.pdf`): je Ordner ein
+  Verzeichnis mit den Spalten «Nr. Bezeichnung», zusammengefügt. Gelesen wird die Textebene, ohne
+  Texterkennung: Fehlen dort Registernummern (oft auf der ersten Seite), werden sie aus der Reihenfolge
+  erschlossen; fehlen Belegnummern einzelner Einträge, aus den Nachbarn (angezeigt in Klammern).
 - **Belegstelle nachschlagen** ([`src/akten/belegstelle.js`](src/akten/belegstelle.js)): `10.1.7`,
   `pag. 10.1.7`, `act. 5`, `Reg. 2 Bel. 205`, `R2B205`, `R2/205`. Die Seite erscheint im PDF-Viewer des
   Browsers am rechten Rand (Breite ziehbar, `Esc` schliesst, `/` springt ins Suchfeld).

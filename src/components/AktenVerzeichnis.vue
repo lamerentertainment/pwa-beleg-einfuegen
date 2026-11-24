@@ -1,9 +1,10 @@
 <script setup>
-// Das Aktenverzeichnis einer Akte (Aktenverzeichnis.pdf im obersten Ordner) als klickbare Liste:
-// Register › Gruppe › Einträge; ein Klick öffnet die erste Seite des Eintrags rechts.
+// Das Aktenverzeichnis einer Akte als klickbare Liste: Register › Gruppe › Einträge (pag-Akten,
+// Aktenverzeichnis.pdf im obersten Ordner) bzw. Register › Einträge (Register/Beleg-Akten, ein
+// Verzeichnis je Ordner, zusammengefügt). Ein Klick öffnet die erste Seite des Eintrags rechts.
 import { computed, ref, watch } from 'vue';
 import { showBeleg, showDatei } from '../akten/belegViewer.js';
-import { eintragLabel, isEmptyRegister } from '../akten/aktenverzeichnis.js';
+import { eintragBeleg, eintragLabel, isEmptyRegister } from '../akten/aktenverzeichnis.js';
 import { stellenStatus } from '../docx/belege.js';
 
 const props = defineProps({
@@ -23,12 +24,12 @@ const registers = computed(() => {
     const out = [];
     for (const reg of v.value.data.registers) {
         if (!q && !leere.value && isEmptyRegister(reg)) continue;
-        const regHit = q && norm(`register ${reg.nr} ${reg.title}`).includes(q);
+        const regHit = q && norm(`register ${reg.nr} ${reg.title} ${reg.subtitle ?? ''}`).includes(q);
         const groups = [];
         for (const g of reg.groups) {
             const groupHit = regHit || (q && norm(`${g.nr} ${g.title}`).includes(q));
             const entries = !q || groupHit ? g.entries
-                : g.entries.filter(e => norm(`${eintragLabel(e)} pag. ${e.from} ${e.date ?? ''} ${e.text}`).includes(q));
+                : g.entries.filter(e => norm(`${eintragLabel(e)} ${eintragBeleg(e)} ${e.date ?? ''} ${e.text}`).includes(q));
             if (q && !entries.length && !groupHit) continue;
             if (!q && !leere.value && !entries.length && !g.title) continue;
             groups.push({ ...g, entries });
@@ -44,6 +45,20 @@ const status = e => (e.beleg ? stellenStatus(props.akte.index ?? null, e.beleg) 
 function open(e) {
     if (e.beleg) showBeleg(props.akte.id, e.beleg.label);
 }
+
+// Register/Beleg-Verzeichnisse haben keine Datumsspalte
+const regFormat = computed(() => v.value?.data?.format === 'reg');
+const files = computed(() => v.value?.files ?? []);
+const fileLabel = (f, i) => {
+    if (files.value.length === 1) return 'PDF';
+    const ordner = v.value?.data?.ordner?.[i];
+    return ordner ? `PDF Ordner ${ordner}` : `PDF ${i + 1}`;
+};
+const entryTitle = e => {
+    if (!e.beleg) return 'Ohne Belegnummer im Verzeichnis';
+    if (e.estimated) return `${e.beleg.label} öffnen – Nummer fehlt im Verzeichnis, aus den Nachbarn erschlossen`;
+    return `${e.beleg.label} öffnen`;
+};
 </script>
 
 <template>
@@ -57,7 +72,15 @@ function open(e) {
           </label>
           <input v-model="filter" type="search" class="input input-sm w-56" placeholder="Filtern, z. B. Einvernahme" aria-label="Aktenverzeichnis filtern" />
         </template>
-        <button v-if="v.file" class="btn btn-ghost btn-sm" title="Das Aktenverzeichnis als PDF rechts anzeigen" @click="showDatei(akte.id, v.file, 'Aktenverzeichnis')">PDF</button>
+        <button
+          v-for="(f, i) in files"
+          :key="f.path"
+          class="btn btn-ghost btn-sm"
+          :title="`Das Aktenverzeichnis «${f.path}» als PDF rechts anzeigen`"
+          @click="showDatei(akte.id, f, 'Aktenverzeichnis')"
+        >
+          {{ fileLabel(f, i) }}
+        </button>
       </div>
 
       <p v-if="v.status === 'loading'" class="flex items-center gap-2 text-sm opacity-70">
@@ -73,25 +96,30 @@ function open(e) {
         <p class="text-xs opacity-70">
           {{ v.data.count }} Aktenstellen aus «{{ v.path }}»<template v-if="filter.trim()">, {{ shown }} passen zum Filter</template>.
           Register aufklappen oder filtern; ein Klick auf einen Eintrag öffnet die erste Seite rechts; rot = in der Akte nicht gefunden.
+          <template v-if="regFormat"> Nummern in Klammern fehlen im Verzeichnis und sind aus den Nachbarn erschlossen.</template>
         </p>
         <p v-if="!registers.length" class="text-sm opacity-60">Nichts gefunden.</p>
         <details v-for="reg in registers" :key="reg.nr" class="verzeichnis-register" :open="!!filter.trim()">
           <summary class="cursor-pointer select-none py-1 font-semibold">
-            Register {{ reg.nr }} <span class="font-normal opacity-80">{{ reg.title }}</span>
+            <span :title="reg.inferred ? 'Die Nummer fehlt in der Textebene des Verzeichnisses; aus der Reihenfolge erschlossen' : undefined">Register {{ reg.nr }}</span>
+            <span class="font-normal opacity-80">{{ reg.title }}</span>
+            <div v-if="reg.subtitle" class="ml-4 text-sm font-normal opacity-70">{{ reg.subtitle }}</div>
           </summary>
           <div v-for="g in reg.groups" :key="g.nr" class="mb-2 ml-4">
-            <div class="text-sm"><span class="font-semibold">{{ g.nr }}</span> <span class="opacity-80">{{ g.title }}</span></div>
+            <div v-if="g.nr || g.title" class="text-sm"><span class="font-semibold">{{ g.nr }}</span> <span class="opacity-80">{{ g.title }}</span></div>
             <button
               v-for="e in g.entries"
               :key="e.id"
               type="button"
-              class="grid w-full grid-cols-[7rem_5.5rem_minmax(0,1fr)] gap-2 rounded px-1 py-0.5 text-left text-sm hover:bg-base-200 disabled:cursor-default"
+              class="grid w-full gap-2 rounded px-1 py-0.5 text-left text-sm hover:bg-base-200 disabled:cursor-default"
+              :class="regFormat ? 'grid-cols-[6rem_minmax(0,1fr)]' : 'grid-cols-[7rem_5.5rem_minmax(0,1fr)]'"
               :disabled="!e.beleg"
-              :title="e.beleg ? `pag. ${e.from} öffnen` : ''"
+              :title="entryTitle(e)"
               @click="open(e)"
             >
-              <span class="beleg justify-self-start" :class="`beleg-${status(e)}`">{{ eintragLabel(e) }}</span>
-              <span class="opacity-70">{{ e.date }}</span>
+              <span v-if="e.beleg" class="beleg justify-self-start" :class="[`beleg-${status(e)}`, { 'italic opacity-80': e.estimated }]">{{ eintragLabel(e) }}</span>
+              <span v-else class="opacity-50">–</span>
+              <span v-if="!regFormat" class="opacity-70">{{ e.date }}</span>
               <span>{{ e.text }}</span>
             </button>
           </div>
