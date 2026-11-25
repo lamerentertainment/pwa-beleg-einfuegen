@@ -35,7 +35,7 @@ App-Fenster landen.
 
 Hosting: zweite Website `pwa-beleg-einfuegen` im bestehenden Firebase-Projekt `pwa-pdf-einfuegen`
 (kein neues Projekt nötig). Website, Secret und Variable `FIREBASE_DEPLOY` eingerichtet, live auf
-https://pwa-beleg-einfuegen.web.app. Offen: Domain beleg.einfuegen.ch in der Firebase-Konsole und DNS
+https://pwa-beleg-einfuegen.web.app und unter der eigenen Domain https://beleg.einfuegen.ch
 (README «Veröffentlichen»).
 
 ### Etappe 1 – Akten verknüpfen, Belegstelle nachschlagen ✅ (0.1.0)
