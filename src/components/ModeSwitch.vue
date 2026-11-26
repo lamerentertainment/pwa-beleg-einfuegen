@@ -43,9 +43,9 @@ async function disconnect() {
     <div
       v-if="!connected"
       class="badge badge-success gap-1 py-3"
-      title="Lokal: Die App stellt keine Internetverbindung her. Ordner und ZIP-Dateien auf diesem Rechner und auf Netzlaufwerken im Intranet (z. B. K:\) bleiben trotzdem lesbar – sie kommen über das Betriebssystem, nicht aus dem Internet. Sperren lässt sich das mit «Laufwerke»."
+      title="Lokal bedeutet: Die App startet und funktioniert ohne Internet. Zugelassen ist das Lesen von Ordnern und ZIP-Dateien auf diesem Rechner und auf Netzlaufwerken im Intranet (z. B. K:\). Wahlweise kann der Zugriff auf Netzwerklaufwerke im Intranet über «Laufwerke» gesperrt werden."
     >
-      <LockClosedIcon class="size-4" /> Lokal
+      <LockClosedIcon class="size-4" /> Lokal (offline)
     </div>
     <div v-else class="badge badge-warning gap-1 py-3" title="Die App darf ein Update laden.">
       <GlobeAltIcon class="size-4" /> Verbunden · {{ remaining }}
