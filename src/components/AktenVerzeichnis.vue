@@ -1,7 +1,8 @@
 <script setup>
 // Das Aktenverzeichnis einer Akte als klickbare Liste: Register › Gruppe › Einträge (pag-Akten,
 // Aktenverzeichnis.pdf im obersten Ordner) bzw. Register › Einträge (Register/Beleg-Akten, ein
-// Verzeichnis je Ordner, zusammengefügt). Ein Klick öffnet die erste Seite des Eintrags rechts.
+// Verzeichnis je Ordner, zusammengefügt). Register und Gruppen (4.1, 4.2 …) sind zugeklappt, beim
+// Filtern offen. Ein Klick öffnet die erste Seite des Eintrags rechts.
 import { computed, ref, watch } from 'vue';
 import { showBeleg, showDatei } from '../akten/belegViewer.js';
 import { eintragBeleg, eintragLabel, isEmptyRegister } from '../akten/aktenverzeichnis.js';
@@ -40,6 +41,7 @@ const registers = computed(() => {
 });
 
 const shown = computed(() => registers.value.reduce((n, r) => n + r.groups.reduce((m, g) => m + g.entries.length, 0), 0));
+const isFoldable = g => !!(g.nr || g.title) && g.entries.length > 0;
 const status = e => (e.beleg ? stellenStatus(props.akte.index ?? null, e.beleg) : 'unbekannt');
 
 function open(e) {
@@ -95,18 +97,27 @@ const entryTitle = e => {
       <template v-else-if="v.status === 'ok'">
         <p class="text-xs opacity-70">
           {{ v.data.count }} Aktenstellen aus «{{ v.path }}»<template v-if="filter.trim()">, {{ shown }} passen zum Filter</template>.
-          Register aufklappen oder filtern; ein Klick auf einen Eintrag öffnet die erste Seite rechts; rot = in der Akte nicht gefunden.
+          Register und Unterregister aufklappen oder filtern; ein Klick auf einen Eintrag öffnet die erste Seite rechts; rot = in der Akte nicht gefunden.
           <template v-if="regFormat"> Nummern in Klammern fehlen im Verzeichnis und sind aus den Nachbarn erschlossen.</template>
         </p>
         <p v-if="!registers.length" class="text-sm opacity-60">Nichts gefunden.</p>
         <details v-for="reg in registers" :key="reg.nr" class="verzeichnis-register" :open="!!filter.trim()">
           <summary class="cursor-pointer select-none py-1 font-semibold">
             <span :title="reg.inferred ? 'Die Nummer fehlt in der Textebene des Verzeichnisses; aus der Reihenfolge erschlossen' : undefined">Register {{ reg.nr }}</span>
-            <span class="font-normal opacity-80">{{ reg.title }}</span>
+            <span class="ml-1 font-normal opacity-80">{{ reg.title }}</span>
             <div v-if="reg.subtitle" class="ml-4 text-sm font-normal opacity-70">{{ reg.subtitle }}</div>
           </summary>
-          <div v-for="g in reg.groups" :key="g.nr" class="mb-2 ml-4">
-            <div v-if="g.nr || g.title" class="text-sm"><span class="font-semibold">{{ g.nr }}</span> <span class="opacity-80">{{ g.title }}</span></div>
+          <!-- Aufklappbar nur mit Titelzeile und Einträgen; Register/Beleg-Akten haben keine Gruppen -->
+          <component
+            :is="isFoldable(g) ? 'details' : 'div'"
+            v-for="g in reg.groups"
+            :key="g.nr"
+            class="mb-1 ml-4"
+            :open="isFoldable(g) ? !!filter.trim() : undefined"
+          >
+            <component :is="isFoldable(g) ? 'summary' : 'div'" v-if="g.nr || g.title" class="py-0.5 text-sm" :class="{ 'cursor-pointer select-none': isFoldable(g) }">
+              <span class="font-semibold">{{ g.nr }}</span> <span class="opacity-80">{{ g.title }}</span>
+            </component>
             <button
               v-for="e in g.entries"
               :key="e.id"
@@ -122,7 +133,7 @@ const entryTitle = e => {
               <span v-if="!regFormat" class="opacity-70">{{ e.date }}</span>
               <span>{{ e.text }}</span>
             </button>
-          </div>
+          </component>
         </details>
       </template>
     </div>
