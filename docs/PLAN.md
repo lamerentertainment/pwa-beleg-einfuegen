@@ -18,7 +18,7 @@ ohne Internet.
 | Frage | Entscheid |
 |---|---|
 | Name / Adresse | **beleg.einfuegen.ch**, Repository **pwa-beleg-einfuegen** |
-| Sichtbarkeit | **privat** (GitHub lamerentertainment/pwa-beleg-einfuegen), keine Lizenzdatei |
+| Sichtbarkeit | **öffentlich** (GitHub lamerentertainment/pwa-beleg-einfuegen), MIT-Lizenz |
 | Verhältnis zu iusable | **iusable bleibt autonom** und behält seinen eigenen Aktenzugriff (Branch `feat/aktenzugriff`). Gemeinsamer Code wird kopiert, nicht geteilt (Herkunft im README). Akten müssen pro App verknüpft werden (eigene Subdomain = eigener Browser-Speicher). |
 | Technik | Vite, Vue 3, Tailwind/daisyUI, Vitest, Firebase Hosting, GitHub Actions – wie pwa-pdf-einfuegen |
 | Netz | `connect-src 'self'`, Torwächter ohne fremde Ziele; externe Links (bger.li, Fedlex) öffnen sich erst auf Klick in einem neuen Tab |

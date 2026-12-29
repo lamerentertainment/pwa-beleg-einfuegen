@@ -24,7 +24,7 @@ keine Cookies, keine Analyse- oder Tracking-Dienste**.
 | Programm | Vue 3, pdf.js (`pdfjs-dist`), eigener Word-/ZIP-Leser ([`src/docx/`](../src/docx), [`src/akten/zipReader.js`](../src/akten/zipReader.js)); alle Bibliotheken werden mitgeliefert, nichts wird zur Laufzeit von fremden Servern geladen |
 | Installation | Progressive Web App: läuft im Browser-Tab oder als installiertes App-Fenster (Edge/Chrome) |
 | Browser | Nur Chromium (Edge, Chrome), weil der Ordnerzugriff (File System Access API) nur dort existiert |
-| Quellcode | Privates GitHub-Repository `lamerentertainment/pwa-beleg-einfuegen` |
+| Quellcode | Öffentliches GitHub-Repository `lamerentertainment/pwa-beleg-einfuegen` (MIT-Lizenz) |
 | Bau und Veröffentlichung | GitHub Actions: Tests → Build → Deploy auf Firebase ([`.github/workflows/`](../.github/workflows)) |
 
 ## 3. Welche Daten wo verarbeitet werden
@@ -118,7 +118,7 @@ diesen nur, wenn die App nicht schon im Browser gespeichert ist.
    «Verbindung» in der App zeigt das Protokoll aller Anfragen mit Entscheid.
 5. **Speicher:** F12 → «Anwendung» → IndexedDB `akten` enthält nur Kurzname, Datum und Ordner-Handle;
    «Speicher» zeigt den Umfang.
-6. **Quellcode:** Auf Wunsch Einsicht ins Repository; die massgebenden Dateien sind `csp.js`,
+6. **Quellcode:** Im Repository offen einsehbar; die massgebenden Dateien sind `csp.js`,
    `firebase.json`, `public/sw.js`, `public/sw-policy.js`, `src/akten/aktenStore.js`.
 
 ## 7. Restrisiken
@@ -131,4 +131,4 @@ diesen nur, wenn die App nicht schon im Browser gespeichert ist.
 | **Kurzname der Akte** (oft die Verfahrensnummer) steht in Links in Word-Dokumenten | Bleibt hinter `#`, wird nicht übertragen; Kurzname frei wählbar |
 | **Externe Links** (bger.li, Fedlex) übertragen die angeklickte Fundstelle | Nur auf Klick; öffentliche Zitate, kein Text aus dem Dokument; kein Referrer |
 | **Abhängigkeit von Google (Firebase Hosting)** | Nur für die Auslieferung der Programmdateien; keine Fachdaten. Ausfall betrifft nur Erstinstallation und Updates, nicht den Betrieb |
-| **Verfügbarkeit / Wartung** | Einzelentwicklung, privates Repository; kein vertraglicher Support |
+| **Verfügbarkeit / Wartung** | Einzelentwicklung, offener Quellcode; kein vertraglicher Support |

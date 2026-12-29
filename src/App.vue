@@ -89,7 +89,8 @@ onMounted(async () => {
     <footer class="border-t border-base-300 bg-base-100 text-xs opacity-80">
       <div class="mx-auto flex flex-wrap gap-x-4 gap-y-1 px-4 py-3">
         <span>Version {{ BUILD.version }}</span>
-        <span>Build {{ BUILD.id.slice(0, 7) }}<span v-if="BUILD.dirty"> (lokale Änderungen)</span></span>
+        <span>Build <a class="link" :href="`${BUILD.repository}/commit/${BUILD.commit}`" target="_blank" rel="noopener noreferrer">{{ BUILD.id.slice(0, 7) }}</a><span v-if="BUILD.dirty"> (lokale Änderungen)</span></span>
+        <a class="link" :href="BUILD.repository" target="_blank" rel="noopener noreferrer">Quellcode (Open Source)</a>
         <span class="ml-auto">Akten und Dokumente bleiben auf deinem Rechner.</span>
       </div>
     </footer>

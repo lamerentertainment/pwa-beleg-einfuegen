@@ -7,7 +7,7 @@ läuft die App ohne Internet.
 
 Ausgeliefert über **beleg.einfuegen.ch** (Firebase Hosting). Geschwister-Apps:
 [pdf.einfuegen.ch](https://pdf.einfuegen.ch) (pwa-pdf-einfuegen), batch-anon.einfuegen.ch.
-Das Repository ist privat. Den Fahrplan beschreibt [`docs/PLAN.md`](docs/PLAN.md).
+Der Quellcode ist offen ([MIT-Lizenz](LICENSE)); Version und Commit stehen in der Fusszeile der App. Den Fahrplan beschreibt [`docs/PLAN.md`](docs/PLAN.md).
 
 ## Was die App heute kann (Etappen 0–4, Grundfunktionen)
 
